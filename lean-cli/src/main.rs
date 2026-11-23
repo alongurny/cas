@@ -469,10 +469,6 @@ fn prove(args: &[String]) -> Result<bool, String> {
         let _ = fs::remove_file(work.join("export.txt"));
         std::os::unix::fs::symlink(x, work.join("export.txt")).map_err(|e| e.to_string())?;
     }
-    if long {
-        let p = long_bundle(&r, &work.join("export.txt"), theorem, &assumed, &BTreeSet::new(), Vec::new(), &out)?;
-        return verify(&p.display().to_string(), &[]);
-    }
     if !have("export.txt") {
         r.say(&format!("exporting {module} from {}", project.display()));
         fs::write(work.join("Export.lean"), EXPORT_LEAN).map_err(|e| e.to_string())?;
@@ -485,6 +481,10 @@ fn prove(args: &[String]) -> Result<bool, String> {
             return Err(format!("the export failed ({status})"));
         }
         fs::rename(work.join("export.txt.part"), work.join("export.txt")).map_err(|e| e.to_string())?;
+    }
+    if long {
+        let p = long_bundle(&r, &work.join("export.txt"), theorem, &assumed, &BTreeSet::new(), Vec::new(), &out)?;
+        return verify(&p.display().to_string(), &[]);
     }
     // 2. The theorem's cone: every declaration it depends on.
     if !have("cone.txt") {
