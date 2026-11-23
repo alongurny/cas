@@ -104,6 +104,7 @@ fn main() -> ExitCode {
         Some("prove") => prove(&args[1..]),
         Some("keygen") if args.len() >= 2 => keygen(&args[1..]),
         Some("census") if args.len() == 2 => census(&args[1]),
+        Some("check") if args.len() >= 3 => check(&args[1..]),
         Some("facts-selftest") if args.len() == 2 => facts_selftest(&args[1]),
         Some("--version") => {
             println!("cas-lean {}", env!("CARGO_PKG_VERSION"));
@@ -144,6 +145,67 @@ fn facts_selftest(bundle: &str) -> Result<bool, String> {
     )?;
     let ok = bound_to_text(&b, &c.stmt_facts)?;
     println!("{} facts; {ok:?}", c.stmt_facts.len());
+    Ok(true)
+}
+
+/// Checks a paper straight from its Natural Lean Typst source, with no
+/// bundle: `nl-typst` (in the natural_lean checkout DIR, default `.`)
+/// extracts its statements and proofs after the vocabulary, and Lean checks
+/// them. Every `axiom` of the extracted file (the vocabulary's constants and
+/// the paper's assumed facts) is listed as assumed; a `sorry` or an error is
+/// refused. Prints `blake3:` of the sources, which the PDF prints too.
+fn check(args: &[String]) -> Result<bool, String> {
+    let mut dir = PathBuf::from(".");
+    let mut pos = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--natural" && i + 1 < args.len() {
+            dir = PathBuf::from(&args[i + 1]);
+            i += 2;
+        } else {
+            pos.push(fs::canonicalize(&args[i]).map_err(|e| format!("{}: {e}", args[i]))?);
+            i += 1;
+        }
+    }
+    let [typ, vocab] = pos.as_slice() else { return Err(USAGE.into()) };
+    let t = Instant::now();
+    let nl = std::env::var("NL_TYPST")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| dir.join("tools/nl-typst/target/release/nl-typst"));
+    let run = |a: &[&std::ffi::OsStr]| -> Result<String, String> {
+        let o = Command::new(&nl).args(a).output().map_err(|e| format!("{}: {e}", nl.display()))?;
+        if !o.status.success() {
+            return Err(String::from_utf8_lossy(&o.stderr).into_owned());
+        }
+        Ok(String::from_utf8_lossy(&o.stdout).into_owned())
+    };
+    let generated = run(&["lean".as_ref(), typ.as_os_str(), vocab.as_os_str()])?;
+    let hash = run(&["hash".as_ref(), typ.as_os_str(), vocab.as_os_str()])?;
+    let file = std::env::temp_dir().join(format!("cas-lean-check-{}.lean", std::process::id()));
+    fs::write(&file, &generated).map_err(|e| e.to_string())?;
+    let o = Command::new("lake")
+        .args(["env", "lean"])
+        .arg(&file)
+        .current_dir(&dir)
+        .output()
+        .map_err(|e| format!("lake (is Lean installed?): {e}"))?;
+    let _ = fs::remove_file(&file);
+    let out = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+    let bad: Vec<&str> = out.lines().filter(|l| l.contains("error") || l.contains("sorry")).collect();
+    if !o.status.success() || !bad.is_empty() {
+        println!("REFUSED: Lean does not accept the paper:");
+        for l in bad.iter().take(10) {
+            println!("  {l}");
+        }
+        return Ok(false);
+    }
+    let assumed: Vec<&str> = generated
+        .lines()
+        .filter_map(|l| l.strip_prefix("axiom ")?.split_whitespace().next())
+        .collect();
+    println!("CHECKED in {:.1} s: {}", t.elapsed().as_secs_f64(), typ.display());
+    println!("source    blake3:{}", hash.trim().trim_start_matches("blake3:"));
+    println!("assumed   {} ({} axioms of the vocabulary and the paper)", assumed.join(", "), assumed.len());
     Ok(true)
 }
 
