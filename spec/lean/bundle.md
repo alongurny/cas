@@ -61,3 +61,11 @@ the cone uses, with its type, value and recursor rules as terms. The verifier tu
 derivation rows (`bundle::decl_rows`) and refuses unless every declaration of the facts is one of
 the bundle's, the same by structure. A succinct proof in the older format 1 has no facts; the
 verifier says that its short units are then bound by name only.
+
+## No bundle: checking a paper from its source
+
+`cas-lean check PAPER.typ VOCAB.lean [--natural DIR]` checks a Natural Lean paper with no bundle.
+`nl-typst` (from the natural_lean checkout DIR) extracts the paper's statements and proofs after
+its vocabulary, and Lean checks them in DIR. The paper is refused on any error or `sorry`. When it
+is accepted, the command prints `blake3:` of the sources (the hash the PDF prints) and lists every
+`axiom` of the extracted file as assumed: the vocabulary's constants and the paper's assumed facts.
