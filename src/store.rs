@@ -434,7 +434,7 @@ pub struct Session {
 
 /// Chunked transfer (spec/wire.md). Chunks are not keys: they are pieces a
 /// large blob is sent in. Uploading one is gated as a write of the blob key
-/// `blake3:<id>` its bytes would have, so only callers who may write blobs
+/// `sha3-256:<id>` its bytes would have, so only callers who may write blobs
 /// can add chunks.
 impl Session {
     /// Whether the store keeps chunks at all.
@@ -448,7 +448,7 @@ impl Session {
     pub fn missing_chunks(&self, ids: &[crate::chunk::Id]) -> Result<Vec<crate::chunk::Id>> {
         let mut out = Vec::new();
         for id in ids {
-            let key = format!("blake3:{}", hex::encode(id));
+            let key = format!("sha3-256:{}", hex::encode(id));
             self.store.gate(&self.who, Op::Write { key: &key, value: &[], expect: &Expect::Absent })?;
             if self.store.backend.get_chunk(id)?.is_none() {
                 out.push(*id);
@@ -458,7 +458,7 @@ impl Session {
     }
 
     pub fn put_chunk(&self, id: &crate::chunk::Id, bytes: &[u8]) -> Result<()> {
-        let key = format!("blake3:{}", hex::encode(id));
+        let key = format!("sha3-256:{}", hex::encode(id));
         self.store.gate(&self.who, Op::Write { key: &key, value: bytes, expect: &Expect::Absent })?;
         if bytes.len() > crate::chunk::CHUNK_OVER {
             return Err(Error::refused("too-large", "a chunk is at most 64 KiB"));

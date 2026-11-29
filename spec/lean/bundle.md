@@ -18,7 +18,7 @@ anyone can check them with nothing but the file. Code: `lean/src/bundle.rs`; the
 their types, values, inductive blocks and recursors (and Lean's primitives when a term has a
 literal), each as the canonical text `Env::decl_text` writes ([lean-decl](../formats/lean-decl.md)).
 Constants are named by their Lean names, so the text says exactly what is proved, including what
-every definition used in it means. The **statement digest** is `blake3:` of the bincode encoding of
+every definition used in it means. The **statement digest** is `sha3-256:` of the bincode encoding of
 `decls`; it is what a paper's PDF prints to say which statement it checks.
 
 **Every unit has exactly one piece of evidence.** A unit is what is proved at once (an axiom,
@@ -67,5 +67,5 @@ verifier says that its short units are then bound by name only.
 `cas-lean check PAPER.typ VOCAB.lean [--natural DIR]` checks a Natural Lean paper with no bundle.
 `nl-typst` (from the natural_lean checkout DIR) extracts the paper's statements and proofs after
 its vocabulary, and Lean checks them in DIR. The paper is refused on any error or `sorry`. When it
-is accepted, the command prints `blake3:` of the sources (the hash the PDF prints) and lists every
+is accepted, the command prints the hash of the sources that `nl-typst hash` gives (the hash the PDF prints) and lists every
 `axiom` of the extracted file as assumed: the vocabulary's constants and the paper's assumed facts.

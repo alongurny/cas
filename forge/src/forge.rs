@@ -38,7 +38,7 @@ impl Forge {
         Arc::new(Forge {
             store,
             core,
-            alg: algo::lookup("blake3").unwrap(),
+            alg: algo::default(),
             events: Hub::default(),
             reach: Index::default(),
             caches: Mutex::new(Caches::default()),

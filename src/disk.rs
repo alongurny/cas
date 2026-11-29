@@ -4,7 +4,7 @@
 //! - `blobs/<alg>/<first two hex chars>/<digest hex>`
 //! - `vars/<hex of the variable name's bytes>` (hex keeps bytewise order and any
 //!   name safe as a file name)
-//! - `chunks/<first two hex chars>/<blake3 hex of the chunk>`, pieces of large blobs
+//! - `chunks/<first two hex chars>/<SHA3-256 hex of the chunk (sha3-256 in older stores)>`, pieces of large blobs
 //! - `tmp/` for writes in flight, renamed into place once synced
 //! - `format`, `2` for stores that encode blobs (below); a store without it
 //!   keeps every blob file as its raw bytes, as stores did before
@@ -1281,7 +1281,7 @@ mod tests {
         let one = big(1, WHOLE_UP_TO + 300_000);
         let mut two = one.clone();
         two.splice(WHOLE_UP_TO..WHOLE_UP_TO, b"an edit in the middle".iter().copied());
-        let (k1, k2) = ("blake3:".to_string() + &"1".repeat(64), "blake3:".to_string() + &"2".repeat(64));
+        let (k1, k2) = ("sha3-256:".to_string() + &"1".repeat(64), "sha3-256:".to_string() + &"2".repeat(64));
         b.put_blob(&k1, &one).unwrap();
         let after_one = files(&dir.path().join("chunks"));
         b.put_blob(&k2, &two).unwrap();
@@ -1292,7 +1292,7 @@ mod tests {
         let id = crate::chunk::split(&one)[0].0;
         assert_eq!(b.get_chunk(&id).unwrap().unwrap(), crate::chunk::split(&one)[0].1);
         // Small blobs are compressed in place, not chunked.
-        let k3 = "blake3:".to_string() + &"3".repeat(64);
+        let k3 = "sha3-256:".to_string() + &"3".repeat(64);
         b.put_blob(&k3, &[7; 1000]).unwrap();
         assert!(b.cas_var("v", &Expect::Absent, Some(b"x")).unwrap());
         assert!(fs::metadata(b.path(&k3)).unwrap().len() < 100);
@@ -1308,14 +1308,14 @@ mod tests {
     #[test]
     fn an_old_raw_store_stays_raw() {
         let dir = tempfile::tempdir().unwrap();
-        let k = "blake3:".to_string() + &"a".repeat(64);
-        let path = dir.path().join("blobs/blake3/aa").join("a".repeat(64));
+        let k = "sha3-256:".to_string() + &"a".repeat(64);
+        let path = dir.path().join("blobs/sha3-256/aa").join("a".repeat(64));
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, b"plain").unwrap();
         let b = DiskBackend::open(dir.path()).unwrap();
         assert!(!b.chunked());
         assert_eq!(b.get(&k).unwrap().unwrap(), b"plain");
-        let k2 = "blake3:".to_string() + &"b".repeat(64);
+        let k2 = "sha3-256:".to_string() + &"b".repeat(64);
         b.put_blob(&k2, &big(2, 100_000)).unwrap();
         assert_eq!(fs::read(b.path(&k2)).unwrap(), big(2, 100_000));
         drop(b);
@@ -1326,7 +1326,7 @@ mod tests {
     fn sealing_merges_the_packs_and_a_repack_reuses_them() {
         let dir = tempfile::tempdir().unwrap();
         let b = DiskBackend::open(dir.path()).unwrap();
-        let key = |v: &[u8]| crate::algo::lookup("blake3").unwrap().key(v);
+        let key = |v: &[u8]| crate::algo::default().key(v);
         let vals: Vec<Vec<u8>> = (0..6u8).map(|i| vec![i; 3000]).collect();
         let keys: Vec<String> = vals.iter().map(|v| key(v)).collect();
         for pair in keys.iter().zip(&vals).collect::<Vec<_>>().chunks(2) {
@@ -1355,7 +1355,7 @@ mod tests {
     fn incremental_repacks_seal_what_came_since() {
         let dir = tempfile::tempdir().unwrap();
         let b = DiskBackend::open(dir.path()).unwrap();
-        let key = |v: &[u8]| crate::algo::lookup("blake3").unwrap().key(v);
+        let key = |v: &[u8]| crate::algo::default().key(v);
         let text = |n: u32| -> Vec<u8> { (0..3000u32).flat_map(|i| format!("{n} line {i}\n").into_bytes()).collect() };
         let first = text(0);
         let k0 = key(&first);
@@ -1405,7 +1405,7 @@ mod tests {
     fn batches_go_to_packs_and_repack_makes_deltas() {
         let dir = tempfile::tempdir().unwrap();
         let b = DiskBackend::open(dir.path()).unwrap();
-        let key = |v: &[u8]| crate::algo::lookup("blake3").unwrap().key(v);
+        let key = |v: &[u8]| crate::algo::default().key(v);
         let base: Vec<u8> =
             (0..20_000u32).flat_map(|i| format!("line {i} of a file\n").into_bytes()).take(60_000).collect();
         let mut edited = base.clone();
@@ -1414,7 +1414,7 @@ mod tests {
         let (k1, k2, k3) = (key(&base), key(&edited), key(&large));
         b.put_blobs(&[(&k1, &base), (&k2, &edited), (&k3, &large)]).unwrap();
         // One pack, no loose blob files.
-        assert_eq!(files(&dir.path().join("blobs/blake3")), 0);
+        assert_eq!(files(&dir.path().join("blobs/sha3-256")), 0);
         let packs = |d: &Path| {
             fs::read_dir(d.join("packs"))
                 .unwrap()
@@ -1427,7 +1427,7 @@ mod tests {
         for (k, v) in [(&k1, &base), (&k2, &edited), (&k3, &large)] {
             assert_eq!(other.get(k).unwrap().as_ref(), Some(v));
         }
-        assert_eq!(b.list(&Span::prefix("blake3:"), 10).unwrap().len(), 3);
+        assert_eq!(b.list(&Span::prefix("sha3-256:"), 10).unwrap().len(), 3);
         // A loose blob, then a repack with a hint: edited is a delta of base.
         let small = b"small".to_vec();
         let k4 = key(&small);
@@ -1435,7 +1435,7 @@ mod tests {
         let hints = [(k2.clone(), k1.clone())].into_iter().collect();
         let r = b.repack(&[k1.clone(), k2.clone()], &hints).unwrap();
         assert_eq!(r.deltas, 1);
-        assert_eq!(files(&dir.path().join("blobs/blake3")), 0);
+        assert_eq!(files(&dir.path().join("blobs/sha3-256")), 0);
         let size: u64 =
             fs::read_dir(dir.path().join("packs")).unwrap().map(|e| e.unwrap().metadata().unwrap().len()).sum();
         // The random large blob does not compress; the two text files together cost little.

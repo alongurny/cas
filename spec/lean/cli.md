@@ -60,7 +60,7 @@ declaration key, status, rows, milliseconds.
    the derivation checker ties them to the block's own rows, which are compared as above.
 5. checks that each row given as a primitive (`Nat.add` and the others) is the constant of that name.
 
-Terms are compared by a BLAKE3 digest of their structure, computed the same way from a
+Terms are compared by a SHA3-256 digest of their structure, computed the same way from a
 derivation's rows and from a declaration's text.
 
 Without `--closure`, the cited declarations are compared but their own proofs are not checked.
@@ -78,7 +78,7 @@ request the slowest units and the failures.
 
 If `cas lean check --closure <name>` accepts, then Lean's kernel accepts each unit reached, read in
 this environment, as far as the derivation rules are sound (derivation.md) and up to the collision
-resistance of BLAKE3 and the checker's random fingerprints. What it rests on unproved is exactly
+resistance of SHA3-256 and the checker's random fingerprints. What it rests on unproved is exactly
 what `cas lean axioms` lists, plus the quotient builtins.
 
 It does not establish that the environment is what Lean elaborated from the sources: the exporter

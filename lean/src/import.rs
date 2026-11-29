@@ -242,7 +242,7 @@ impl Env {
     /// The key of the constant named i: derived from the name's components,
     /// each with its kind and length, so that no two names share one.
     pub fn key(&self, i: u32) -> Key {
-        fn feed(env: &Env, i: u32, h: &mut blake3::Hasher) {
+        fn feed(env: &Env, i: u32, h: &mut crate::hash::Hasher) {
             if let Some(Item::Name(p, c)) = env.items.get(i as usize) {
                 feed(env, *p, h);
                 match c {
@@ -258,9 +258,9 @@ impl Env {
                 }
             }
         }
-        let mut h = blake3::Hasher::new_derive_key("cas-lean lean constant name");
+        let mut h = crate::hash::Hasher::new_derive_key("cas-lean lean constant name");
         feed(self, i, &mut h);
-        *h.finalize().as_bytes()
+        h.finalize()
     }
 
     /// The position of the declaration named by name node `name`.

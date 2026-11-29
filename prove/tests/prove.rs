@@ -11,7 +11,7 @@ use cas_version::{Node, Path, View, build, by_alias, derived, put, read_blob, wr
 use std::collections::BTreeMap;
 
 fn b3() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+    algo::default()
 }
 
 fn store() -> Session {
@@ -24,7 +24,7 @@ fn tree(s: &dyn Store, b: &str) -> View {
     for (path, text) in [("README", "hi\n"), ("src/a.rs", "fn a() {}\n"), ("src/deep/b.rs", b)] {
         files.insert(Path::new(path).unwrap(), Node::File(put(s, b3(), "raw", text.as_bytes()).unwrap()));
     }
-    // Enough entries that the root directory is more than one BLAKE3 chunk.
+    // Enough entries that the root directory is more than one SHA3-256 chunk.
     for i in 0..40 {
         let name = format!("a file with a fairly long name number {i:03}.txt");
         files.insert(Path::new(name).unwrap(), Node::File(put(s, b3(), "raw", b"x").unwrap()));

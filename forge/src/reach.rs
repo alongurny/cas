@@ -24,7 +24,7 @@ fn short(key: &str) -> Option<Short> {
 
 /// Format objects and specs: readable by anyone.
 static ALWAYS: LazyLock<HashSet<Short>> = LazyLock::new(|| {
-    let b3 = cas_core::algo::lookup("blake3").unwrap();
+    let b3 = cas_core::algo::default();
     let mut s = HashSet::new();
     let meta = b3.key(cas_version::formats::METAFORMAT.as_bytes());
     s.extend(short(&meta));
@@ -141,7 +141,7 @@ impl Index {
 mod tests {
     #[test]
     fn short_keys() {
-        let a = super::short("blake3:00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff").unwrap();
+        let a = super::short("sha3-256:00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff").unwrap();
         let b = super::short("sha256:00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff").unwrap();
         assert_ne!(a, b);
         assert!(super::short("nope").is_none());

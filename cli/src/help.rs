@@ -360,6 +360,15 @@ pub const COMMANDS: &[Cmd] = &[
         "check every reachable blob: readable, valid and complete",
         "Fails when a blob is missing or not valid in its format, and names it.",
     ),
+    cmd(
+        "rehash",
+        STORE,
+        &["rehash <old store>"],
+        "copy a store with blake3 keys into this one, with sha3-256 keys",
+        "For a store written before cas moved to sha3-256 keys. Every variable and all it reaches is read in \
+         its format and written again with new keys; derived data is left out and recomputed when \
+         asked for. Tokens and passwords are made again.",
+    ),
     cmd("objects", STORE, &["objects"], "every blob key in the store", ""),
     cmd("show", STORE, &["show <key>"], "print a blob", ""),
     Cmd {
@@ -795,7 +804,7 @@ pub fn overview() -> String {
     let mut out = String::from(
         "cas keeps directories in a content-addressed store: every version, commit and note\n\
          is a blob named by its hash, shown as the name of the hash and its digits\n\
-         (blake3:1a2b...).\n\n\
+         (sha3-256:1a2b...).\n\n\
          usage: cas [<option>...] <command> [<argument>...]\n",
     );
     for g in GROUPS {
@@ -901,7 +910,7 @@ pub fn man() -> String {
         ".TH CAS 1 \"\" \"{}\" \"cas\"\n.SH NAME\ncas \\- versions of directories in a content\\-addressed store\n\
          .SH SYNOPSIS\n.B cas\n[\\fIoption\\fR...] \\fIcommand\\fR [\\fIargument\\fR...]\n\
          .SH DESCRIPTION\nEvery version, commit and note is a blob named by its hash, shown as the name of \
-         the hash and its digits (blake3:1a2b...). A history is a name that holds its newest commit.\n\
+         the hash and its digits (sha3-256:1a2b...). A history is a name that holds its newest commit.\n\
          .SH OPTIONS\n",
         version()
     );

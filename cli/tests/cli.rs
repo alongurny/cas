@@ -186,7 +186,7 @@ fn a_history_of_commits() {
     let w = work.to_str().unwrap();
 
     let first = cas(&store, &["--author", "Dana", "commit", w]);
-    assert!(first.starts_with("blake3:"));
+    assert!(first.starts_with("sha3-256:"));
     std::fs::write(work.join("src/lib.rs"), "fn a() {}\nfn b() {}\n").unwrap();
     assert_eq!(cas(&store, &["status", w]), "changed  src/lib.rs\n");
 
@@ -219,7 +219,7 @@ fn a_history_of_commits() {
     assert_eq!(cas(&store, &["ls"]), "raw      README\ndir      src\nraw      src/lib.rs\n");
 
     // The first commit by the start of its key.
-    cas(&store, &["-n", &first.trim()[7..19], "checkout", out.to_str().unwrap()]);
+    cas(&store, &["-n", &first.trim()[9..21], "checkout", out.to_str().unwrap()]);
     assert_eq!(std::fs::read_to_string(out.join("src/lib.rs")).unwrap(), "fn a() {}\n");
     assert_eq!(cas(&store, &["status", w]), "");
     assert!(cas(&store, &["fsck"]).contains("0 missing, 0 bad"));
@@ -256,7 +256,7 @@ fn commit_histories_stash_notes_summary_and_last_modified() {
     assert!(String::from_utf8_lossy(&o.stderr).contains("its text is not src/lib.rs as committed"));
 
     // Every hash is shown with the name of its hash directly before it.
-    let short = |k: &str| k.trim()[.."blake3:".len() + 12].to_string();
+    let short = |k: &str| k.trim()[.."sha3-256:".len() + 12].to_string();
     let (a, b) = (short(&first), short(&second));
     assert_eq!(cas(&store, &["last-modified"]), format!("{a}  README\n{b}  src\n"));
     assert_eq!(cas(&store, &["last-modified", "src"]), format!("{b}  src/lib.rs\n"));
@@ -418,7 +418,7 @@ fn a_commit_has_a_manifest_and_needs_the_prover_for_a_proof() {
     assert_eq!(kinds.iter().filter(|k| **k == "commit").count(), 1, "{m}");
     assert_eq!(kinds.iter().filter(|k| **k == "directory").count(), 2, "{m}");
     assert_eq!(kinds.iter().filter(|k| **k == "author").count(), 1, "{m}");
-    assert!(m.lines().all(|l| l.contains("blake3:")), "{m}");
+    assert!(m.lines().all(|l| l.contains("sha3-256:")), "{m}");
     assert!(m.lines().any(|l| l.contains(first.trim())), "{m}");
     // The second brings no author again, and asking twice gives the same.
     let m2 = cas(&store, &["manifest"]);
@@ -524,7 +524,7 @@ fn a_server_proves_what_is_pushed_and_a_client_asks_it_for_proofs() {
     server.wait().unwrap();
     assert_eq!(o.status.code(), Some(1));
     let err = String::from_utf8(o.stderr).unwrap();
-    assert!(err.contains(&format!("{url} has no proof of commit blake3:")), "{err}");
+    assert!(err.contains(&format!("{url} has no proof of commit sha3-256:")), "{err}");
 }
 
 /// `import-git` makes the git tags that are semantic versions releases, and

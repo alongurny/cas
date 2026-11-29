@@ -103,7 +103,7 @@ pub fn recorded(store: &dyn Store, key: &str) -> Result<Option<Vec<u8>>, String>
 /// Prove the manifest `key` and record the proof as derived data.
 pub fn prove_and_record(store: &dyn Store, key: &str) -> Result<usize, String> {
     let bytes = prove(store, key)?;
-    let b3 = cas_core::algo::lookup("blake3").unwrap();
+    let b3 = cas_core::algo::default();
     derived::publish(store, &PROOF).map_err(|e| e.to_string())?;
     derived::record(store, b3, &PROOF, &manifest_view(key), &bytes);
     match recorded(store, key)? {

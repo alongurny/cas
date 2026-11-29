@@ -9,7 +9,7 @@ use proptest::prelude::*;
 use std::collections::BTreeMap;
 
 fn b3() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+    algo::default()
 }
 
 fn store() -> Session {

@@ -8,10 +8,21 @@ from the one before.
 
 ## Unreleased
 
+### SHA-3 only
+
+cas hashes with SHA-3 alone. Keys are `sha3-256:` keys, the `blake3`
+algorithm and crate are gone, and so are the chunk ids, pack indexes
+(`CASIDX04`), gc mark sets (`CASMARK2`), tree cuts, format ids and
+`cas-lean` digests that used it. Forge passwords are Balloon hashes over
+SHA3-256 instead of Argon2 (memory-hard, with a proof that they are, and
+built on any hash). A store written before is copied with `cas rehash`
+(spec/rehash.md); tokens are made and passwords set again. `cas-prove`
+still proves blake3 keys in its circuits and does not cover new stores yet.
+
 ### The store
 
 A store keeps blobs named by their hash, with the hash name before the
-digits (`blake3:…`), and variables that change only by compare-and-set and
+digits (`sha3-256:…`), and variables that change only by compare-and-set and
 hold a view, `<format> <key>`. There are memory and disk backends with one
 conformance suite. The disk store compresses with zstd, cuts big blobs into
 content-defined chunks, writes batches to pack files with deltas up to 50

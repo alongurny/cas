@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn b3() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+    algo::default()
 }
 
 fn store() -> Arc<dyn Store> {

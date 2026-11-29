@@ -70,41 +70,41 @@ impl std::hash::Hash for Digest {
     }
 }
 
-/// A set of blob keys that holds `blake3` keys as their 32 digest bytes,
+/// A set of blob keys that holds `sha3-256` keys as their 32 digest bytes,
 /// so a walk over directory blobs can ask about an entry's digest without
 /// spelling it out in hex. Other keys are kept as strings.
 #[derive(Default)]
 pub struct DigestSet {
-    b3: std::collections::HashSet<Digest, BuildHasherDefault<DigestHasher>>,
+    d: std::collections::HashSet<Digest, BuildHasherDefault<DigestHasher>>,
     other: KeySet,
 }
 
 impl DigestSet {
-    fn b3_of(k: &str) -> Option<Digest> {
-        k.strip_prefix("blake3:").and_then(crate::pack::hex32).map(Digest)
+    fn digest_of(k: &str) -> Option<Digest> {
+        k.strip_prefix("sha3-256:").and_then(crate::pack::hex32).map(Digest)
     }
 
     /// Adds `k`; false if it was already there.
     pub fn insert(&mut self, k: &str) -> bool {
-        match Self::b3_of(k) {
-            Some(d) => self.b3.insert(d),
+        match Self::digest_of(k) {
+            Some(d) => self.d.insert(d),
             None => !self.other.contains(k) && self.other.insert(k.to_string()),
         }
     }
 
     pub fn contains(&self, k: &str) -> bool {
-        match Self::b3_of(k) {
-            Some(d) => self.b3.contains(&d),
+        match Self::digest_of(k) {
+            Some(d) => self.d.contains(&d),
             None => self.other.contains(k),
         }
     }
 
     /// Whether the key `alg:hex(digest)` is in the set.
     pub fn contains_digest(&self, alg: &str, digest: &[u8]) -> bool {
-        if alg == "blake3"
+        if alg == "sha3-256"
             && let Ok(d) = <[u8; 32]>::try_from(digest)
         {
-            return self.b3.contains(&Digest(d));
+            return self.d.contains(&Digest(d));
         }
         let mut k = String::with_capacity(alg.len() + 1 + 2 * digest.len());
         k.push_str(alg);
@@ -116,7 +116,7 @@ impl DigestSet {
     }
 
     pub fn len(&self) -> usize {
-        self.b3.len() + self.other.len()
+        self.d.len() + self.other.len()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -125,13 +125,13 @@ impl DigestSet {
 }
 
 impl DigestSet {
-    /// The set as bytes: `CASMARK1`, a count `n u32`, `n` blake3 digests
+    /// The set as bytes: `CASMARK2`, a count `n u32`, `n` sha3-256 digests
     /// sorted, then the other keys, each ended by a newline.
     pub fn encode(&self) -> Vec<u8> {
-        let mut d: Vec<&[u8; 32]> = self.b3.iter().map(|d| &d.0).collect();
+        let mut d: Vec<&[u8; 32]> = self.d.iter().map(|d| &d.0).collect();
         d.sort_unstable();
         let mut out = Vec::with_capacity(12 + 32 * d.len());
-        out.extend_from_slice(b"CASMARK1");
+        out.extend_from_slice(b"CASMARK2");
         out.extend_from_slice(&(d.len() as u32).to_be_bytes());
         for x in d {
             out.extend_from_slice(x);
@@ -147,13 +147,13 @@ impl DigestSet {
 
     /// [`DigestSet::encode`] read back.
     pub fn decode(b: &[u8]) -> Option<DigestSet> {
-        let rest = b.strip_prefix(b"CASMARK1")?;
+        let rest = b.strip_prefix(b"CASMARK2")?;
         let n = u32::from_be_bytes(rest.get(..4)?.try_into().ok()?) as usize;
         let digests = rest.get(4..4 + 32 * n)?;
         let mut s = DigestSet::default();
-        s.b3.reserve(n);
+        s.d.reserve(n);
         for c in digests.as_chunks::<32>().0 {
-            s.b3.insert(Digest(*c));
+            s.d.insert(Digest(*c));
         }
         let tail = std::str::from_utf8(&rest[4 + 32 * n..]).ok()?;
         if !tail.is_empty() && !tail.ends_with('\n') {
@@ -167,7 +167,7 @@ impl DigestSet {
 
     /// Moves every key of `other` into this set.
     pub fn absorb(&mut self, other: DigestSet) {
-        self.b3.extend(other.b3);
+        self.d.extend(other.d);
         self.other.extend(other.other);
     }
 }
@@ -221,7 +221,8 @@ mod tests {
 
     #[test]
     fn digest_sets_round_trip() {
-        let keys = [format!("blake3:{}", "ab".repeat(32)), format!("blake3:{}", "01".repeat(32)), "sha256:00".into()];
+        let keys =
+            [format!("sha3-256:{}", "ab".repeat(32)), format!("sha3-256:{}", "01".repeat(32)), "sha256:00".into()];
         let s: DigestSet = keys.iter().collect();
         let t = DigestSet::decode(&s.encode()).unwrap();
         assert_eq!(t.len(), 3);
@@ -231,24 +232,24 @@ mod tests {
 
     #[test]
     fn digest_sets_answer_by_key_and_by_digest() {
-        let alg = crate::algo::lookup("blake3").unwrap();
+        let alg = crate::algo::default();
         let keys: Vec<String> = (0..1000u32).map(|i| alg.key(&i.to_le_bytes())).collect();
         let mut s: DigestSet = keys[..500].iter().collect();
         assert!(s.insert("sha256:00ff") && !s.insert("sha256:00ff") && !s.insert(&keys[0]));
         assert_eq!(s.len(), 501);
         for (i, k) in keys.iter().enumerate() {
-            let digest = (0..32).map(|j| u8::from_str_radix(&k[7 + 2 * j..9 + 2 * j], 16).unwrap()).collect::<Vec<_>>();
+            let digest =
+                (0..32).map(|j| u8::from_str_radix(&k[9 + 2 * j..11 + 2 * j], 16).unwrap()).collect::<Vec<_>>();
             assert_eq!(s.contains(k), i < 500);
-            assert_eq!(s.contains_digest("blake3", &digest), i < 500);
+            assert_eq!(s.contains_digest("sha3-256", &digest), i < 500);
         }
         assert!(s.contains("sha256:00ff") && s.contains_digest("sha256", &[0, 255]));
-        assert!(!s.contains("blake3:00") && !s.contains(&keys[0].to_uppercase()));
+        assert!(!s.contains("sha3-256:00") && !s.contains(&keys[0].to_uppercase()));
     }
 
     #[test]
     fn keys_spread_and_other_strings_still_hash() {
-        let keys: Vec<String> =
-            (0..10_000u32).map(|i| crate::algo::lookup("blake3").unwrap().key(&i.to_le_bytes())).collect();
+        let keys: Vec<String> = (0..10_000u32).map(|i| crate::algo::default().key(&i.to_le_bytes())).collect();
         let s: KeySet = keys.iter().cloned().collect();
         assert_eq!(s.len(), keys.len());
         assert!(keys.iter().all(|k| s.contains(k)));

@@ -116,7 +116,7 @@ impl Site {
 }
 
 fn b3() -> &'static cas_core::algo::Algorithm {
-    cas_core::algo::lookup("blake3").unwrap()
+    cas_core::algo::default()
 }
 
 fn version(store: &dyn Store, files: &[(&str, &str)]) -> View {

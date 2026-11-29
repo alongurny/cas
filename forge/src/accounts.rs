@@ -4,17 +4,17 @@
 use crate::names::{account_var, check_owner};
 use crate::record::{self, Doc, Record};
 use crate::{Error, Forge, Result, now};
-use argon2::Argon2;
-use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use balloon_hash::password_hash::{PasswordHasher, PasswordVerifier};
+use balloon_hash::{Algorithm, Balloon, Params};
 use cas_core::Span;
 use cas_core::algo;
 
 /// How long a password sign-in lasts.
 pub const SESSION: u64 = 30 * 24 * 3600;
 
-/// The `blake3` key of a token: what an account keeps of it.
+/// The `sha3-256` key of a token: what an account keeps of it.
 pub fn token_key(token: &str) -> String {
-    algo::lookup("blake3").unwrap().key(token.as_bytes())
+    algo::default().key(token.as_bytes())
 }
 
 fn random_bytes<const N: usize>() -> Result<[u8; N]> {
@@ -31,19 +31,29 @@ pub fn new_token() -> Result<String> {
     Ok(hex::encode(random_bytes::<32>()?))
 }
 
+/// Passwords are kept as Balloon hashes over SHA3-256 (memory-hard, with a
+/// proof of it, and built on any hash), in the PHC string form
+/// `$balloon$v=1$s=S,t=T,p=1$<salt>$<hash>`: 2^14 blocks of 32 bytes
+/// (2 MiB), 3 rounds. A hash made before cas moved to SHA-3 (`$argon2id$`)
+/// verifies no password: its user signs in after `cas-forge password` sets a
+/// new one.
+fn balloon() -> Balloon<'static, sha3::Sha3_256> {
+    Balloon::new(Algorithm::Balloon, Params::new(1 << 14, 3, 1).expect("valid Balloon parameters"), None)
+}
+
 pub fn hash_password(password: &str) -> Result<String> {
     if password.len() < 8 {
         return Err(Error::bad("a password has at least 8 characters"));
     }
-    let salt = SaltString::encode_b64(&random_bytes::<16>()?).map_err(|e| Error::new(500, e.to_string()))?;
-    Ok(Argon2::default()
-        .hash_password(password.as_bytes(), &salt)
+    let salt = random_bytes::<16>()?;
+    Ok(balloon()
+        .hash_password_with_salt(password.as_bytes(), &salt)
         .map_err(|e| Error::new(500, e.to_string()))?
         .to_string())
 }
 
 pub fn verify_password(hash: &str, password: &str) -> bool {
-    PasswordHash::new(hash).is_ok_and(|h| Argon2::default().verify_password(password.as_bytes(), &h).is_ok())
+    hash.starts_with("$balloon$") && balloon().verify_password(password.as_bytes(), hash).is_ok()
 }
 
 /// What a token may do.
@@ -276,5 +286,22 @@ impl Forge {
             .filter(|(_, a)| a.s("kind") == "org")
             .filter_map(|(n, a)| a.doc("members").opt(user).map(|r| (n.clone(), r.to_string())))
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod password_tests {
+    use super::*;
+
+    #[test]
+    fn balloon_sha3_passwords() {
+        let h = hash_password("correct horse").unwrap();
+        assert!(h.starts_with("$balloon$v=1$s=16384,t=3,p=1$"), "{h}");
+        assert!(verify_password(&h, "correct horse"));
+        assert!(!verify_password(&h, "correct horsE"));
+        assert_ne!(h, hash_password("correct horse").unwrap(), "salted");
+        // An argon2 hash from before the move to SHA-3 verifies nothing.
+        let old = "$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHQ$RdescudvJCsgt3ub+b+dWRWJTmaaJObG";
+        assert!(!verify_password(old, "password"));
     }
 }

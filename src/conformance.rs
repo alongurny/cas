@@ -30,8 +30,8 @@ where
     }
 }
 
-fn blake3(v: &[u8]) -> String {
-    algo::lookup("blake3").unwrap().key(v)
+fn sha3(v: &[u8]) -> String {
+    crate::algo::default().key(v)
 }
 
 fn refused_reason(r: Result<impl std::fmt::Debug, Error>) -> String {
@@ -47,30 +47,30 @@ fn val(v: &[u8]) -> Expect {
     Expect::Value(v.to_vec())
 }
 
-/// A view for test values: `<format> <key>` with the blake3 key of `x`.
+/// A view for test values: `<format> <key>` with the sha3-256 key of `x`.
 /// Variables hold only views; the blobs need not exist.
 pub fn view(x: &[u8]) -> Vec<u8> {
-    format!("{} {}", blake3(b"raw"), blake3(x)).into_bytes()
+    format!("{} {}", sha3(b"raw"), sha3(x)).into_bytes()
 }
 
 /// Spec 9.1: key classification and grammar.
 pub fn key_grammar(h: &dyn Harness) {
     let s = h.open();
-    let bad = ["", "a\nb", "tab\there", "blake3:AF13", "http://x", ":abc", "Blake3:ab", "blake3:"];
+    let bad = ["", "a\nb", "tab\there", "sha3-256:AF13", "http://x", ":abc", "Sha3-256:ab", "sha3-256:"];
     for k in bad {
         assert_eq!(s.read(k), Err(Error::Invalid(Invalid::Key)), "read {k:?}");
         assert_eq!(s.write(k, b"x", &A), Err(Error::Invalid(Invalid::Key)), "write {k:?}");
         assert_eq!(s.remove(k, &A), Err(Error::Invalid(Invalid::Key)), "remove {k:?}");
     }
     // Known algorithm, wrong digest length.
-    let short = &blake3(b"x")[..20];
+    let short = &sha3(b"x")[..20];
     assert_eq!(s.read(short), Err(Error::Invalid(Invalid::Key)));
-    let long = format!("{}00", blake3(b"x"));
+    let long = format!("{}00", sha3(b"x"));
     assert_eq!(s.read(&long), Err(Error::Invalid(Invalid::Key)));
     // Well formed, but no such algorithm in the registry.
     assert_eq!(refused_reason(s.read("foo:abcd")), "unsupported-algorithm");
     // Variables may hold ':' after a '/'.
-    let derived = format!("derived/blame/{}", blake3(b"x"));
+    let derived = format!("derived/blame/{}", sha3(b"x"));
     s.write(&derived, &view(b"v"), &A).unwrap();
     assert_eq!(s.read(&derived).unwrap(), Some(view(b"v")));
 }
@@ -84,17 +84,17 @@ pub fn algorithms(h: &dyn Harness) {
         s.write(&k, b"hello\n", &A).unwrap_or_else(|e| panic!("{}: {e}", a.name));
         assert_eq!(s.read(&k).unwrap(), Some(b"hello\n".to_vec()), "{}", a.name);
     }
-    let only_blake3 = h.store(Policy::permissive().with_algorithms(&["blake3"]), Box::new(AllowAll));
+    let only_sha3 = h.store(Policy::permissive().with_algorithms(&["sha3-256"]), Box::new(AllowAll));
     let sha = algo::lookup("sha256").unwrap().key(b"hello\n");
-    assert_eq!(refused_reason(only_blake3.write(&sha, b"hello\n", &A)), "unsupported-algorithm");
-    assert_eq!(refused_reason(only_blake3.read(&sha)), "unsupported-algorithm");
-    only_blake3.write(&blake3(b"hello\n"), b"hello\n", &A).unwrap();
+    assert_eq!(refused_reason(only_sha3.write(&sha, b"hello\n", &A)), "unsupported-algorithm");
+    assert_eq!(refused_reason(only_sha3.read(&sha)), "unsupported-algorithm");
+    only_sha3.write(&sha3(b"hello\n"), b"hello\n", &A).unwrap();
 }
 
 /// Spec 9.3: a blob whose bytes do not match its key is never stored.
 pub fn hash_mismatch(h: &dyn Harness) {
     let s = h.open();
-    let k = blake3(b"right");
+    let k = sha3(b"right");
     assert_eq!(s.write(&k, b"wrong", &A), Err(Error::Invalid(Invalid::HashMismatch)));
     assert_eq!(s.read(&k).unwrap(), None);
 }
@@ -102,11 +102,11 @@ pub fn hash_mismatch(h: &dyn Harness) {
 /// Spec 9.4: blob writes are idempotent, sequentially and concurrently.
 pub fn blob_idempotent(h: &dyn Harness) {
     let s = h.open();
-    let k = blake3(b"same");
+    let k = sha3(b"same");
     s.write(&k, b"same", &A).unwrap();
     s.write(&k, b"same", &A).unwrap();
     s.write(&k, b"same", &val(b"same")).unwrap();
-    let k2 = blake3(b"raced");
+    let k2 = sha3(b"raced");
     let barrier = Arc::new(Barrier::new(8));
     let handles: Vec<_> = (0..8)
         .map(|_| {
@@ -126,7 +126,7 @@ pub fn blob_idempotent(h: &dyn Harness) {
 /// Spec 9.5: blob `expect` must be absent or the value; blob ops never conflict.
 pub fn blob_expect(h: &dyn Harness) {
     let s = h.open();
-    let k = blake3(b"v");
+    let k = sha3(b"v");
     assert_eq!(s.write(&k, b"v", &val(b"other")), Err(Error::Invalid(Invalid::Expect)));
     assert_eq!(s.remove(&k, &val(b"other")), Err(Error::Invalid(Invalid::Expect)));
     // Expecting presence on an absent blob is not a conflict.
@@ -224,25 +224,25 @@ pub fn cas_race(h: &dyn Harness) {
 /// Spec 9.8: an empty blob is present; a variable holds only a view.
 pub fn empty_values(h: &dyn Harness) {
     let s = h.open();
-    let k = blake3(b"");
+    let k = sha3(b"");
     s.write(&k, b"", &A).unwrap();
     assert_eq!(s.read(&k).unwrap(), Some(Vec::new()));
     let not_views: [&[u8]; 8] = [
         b"",
         b"x",
-        b"blake3:ab",
-        b"blake3:ab  blake3:cd",
-        b"blake3:ab blake3:cd ",
-        b"main blake3:cd",
-        b"blake3:AB blake3:cd",
-        b"\xffblake3:ab blake3:cd",
+        b"sha3-256:ab",
+        b"sha3-256:ab  sha3-256:cd",
+        b"sha3-256:ab sha3-256:cd ",
+        b"main sha3-256:cd",
+        b"sha3-256:AB sha3-256:cd",
+        b"\xffsha3-256:ab sha3-256:cd",
     ];
     for v in not_views {
         assert_eq!(s.write("v", v, &A), Err(Error::Invalid(Invalid::View)), "{v:?}");
     }
     assert_eq!(s.read("v").unwrap(), None);
     // Only syntax: the blobs a view names need not exist.
-    s.write("v", b"blake3:ab blake3:cd", &A).unwrap();
+    s.write("v", b"sha3-256:ab sha3-256:cd", &A).unwrap();
 }
 
 /// Spec 9.9: size limits are store policy and refuse with a reason.
@@ -250,10 +250,10 @@ pub fn size_policy(h: &dyn Harness) {
     let short = view(b"12");
     let policy = Policy { max_blob_len: Some(4), max_var_len: Some(short.len()), ..Policy::permissive() };
     let s = h.store(policy, Box::new(AllowAll));
-    s.write(&blake3(b"1234"), b"1234", &A).unwrap();
-    assert_eq!(refused_reason(s.write(&blake3(b"12345"), b"12345", &A)), "too-large");
+    s.write(&sha3(b"1234"), b"1234", &A).unwrap();
+    assert_eq!(refused_reason(s.write(&sha3(b"12345"), b"12345", &A)), "too-large");
     s.write("t", &short, &A).unwrap();
-    let long = format!("{} {}", blake3(b"raw"), algo::lookup("sha512").unwrap().key(b"x"));
+    let long = format!("{} {}", sha3(b"raw"), algo::lookup("sha512").unwrap().key(b"x"));
     assert_eq!(refused_reason(s.write("t", long.as_bytes(), &val(&short))), "too-large");
     assert_eq!(s.read("t").unwrap(), Some(short));
     let short_keys = h.store(Policy { max_key_len: Some(8), ..Policy::permissive() }, Box::new(AllowAll));
@@ -268,7 +268,7 @@ pub fn list_spans(h: &dyn Harness) {
     for t in vars {
         s.write(t, &view(b"v"), &A).unwrap();
     }
-    let blobs: Vec<String> = (0..3u8).map(|i| blake3(&[i])).collect();
+    let blobs: Vec<String> = (0..3u8).map(|i| sha3(&[i])).collect();
     for (i, b) in blobs.iter().enumerate() {
         s.write(b, &[i as u8], &A).unwrap();
     }
@@ -278,10 +278,11 @@ pub fn list_spans(h: &dyn Harness) {
 
     let mut b3 = blobs.clone();
     b3.sort();
-    assert_eq!(list_all(&*s, &Span::prefix("blake3:")).unwrap(), b3);
+    assert_eq!(list_all(&*s, &Span::prefix("sha3-256:")).unwrap(), b3);
     assert_eq!(list_all(&*s, &Span::prefix("refs/heads/")).unwrap(), ["refs/heads/main", "refs/heads/x"]);
     assert_eq!(list_all(&*s, &Span::range("refs/", "refs/tags/v1")).unwrap(), ["refs/heads/main", "refs/heads/x"]);
-    assert_eq!(list_all(&*s, &Span { from: Some(b"refs/tags/v1".to_vec()), to: None }).unwrap(), ["refs/tags/v1", "z"]);
+    let from_v1: Vec<String> = everything.iter().filter(|k| k.as_str() >= "refs/tags/v1").cloned().collect();
+    assert_eq!(list_all(&*s, &Span { from: Some(b"refs/tags/v1".to_vec()), to: None }).unwrap(), from_v1);
     assert!(list_all(&*s, &Span::range("m", "m")).unwrap().is_empty());
     assert!(list_all(&*s, &Span::range("z", "a")).unwrap().is_empty());
 
@@ -301,20 +302,20 @@ pub fn outcome_order(h: &dyn Harness) {
     assert_eq!(denied.write("foo:abcd", b"x", &A), Err(Error::Denied));
 
     let tight = h.store(
-        Policy { max_blob_len: Some(1), ..Policy::permissive() }.with_algorithms(&["blake3"]),
+        Policy { max_blob_len: Some(1), ..Policy::permissive() }.with_algorithms(&["sha3-256"]),
         Box::new(AllowAll),
     );
-    assert_eq!(tight.write("blake3:XYZ", b"x", &A), Err(Error::Invalid(Invalid::Key)));
+    assert_eq!(tight.write("sha3-256:XYZ", b"x", &A), Err(Error::Invalid(Invalid::Key)));
     let sha = algo::lookup("sha256").unwrap().key(b"x");
     assert_eq!(refused_reason(tight.write(&sha, b"wrong", &A)), "unsupported-algorithm");
     // Too large and a hash mismatch: policy is reported.
-    assert_eq!(refused_reason(tight.write(&blake3(b"ab"), b"cd", &A)), "too-large");
+    assert_eq!(refused_reason(tight.write(&sha3(b"ab"), b"cd", &A)), "too-large");
 }
 
 /// Spec 9.12: deny paths change nothing and gate `list` by span.
 pub fn deny_paths(h: &dyn Harness) {
     let s = h.store(Policy::permissive(), Box::new(DenyAll));
-    let k = blake3(b"x");
+    let k = sha3(b"x");
     assert_eq!(s.read("t"), Err(Error::Denied));
     assert_eq!(s.write("t", b"x", &A), Err(Error::Denied));
     assert_eq!(s.write(&k, b"x", &A), Err(Error::Denied));
@@ -359,15 +360,14 @@ pub fn batches(h: &dyn Harness) {
     let s = h.store(Policy::permissive(), Box::new(gate));
     let (x, y, z) = (b"x".to_vec(), b"y".to_vec(), vec![b'z'; 100_000]);
     let ok = vec![
-        Put::blob(blake3(&x), x.clone()),
-        Put::blob(blake3(&z), z.clone()),
+        Put::blob(sha3(&x), x.clone()),
+        Put::blob(sha3(&z), z.clone()),
         Put { key: "public/v".into(), value: view(&x), expect: A, form: None, like: None },
     ];
     s.write_many(&ok).unwrap();
     s.write("secret/v", &view(&y), &A).unwrap();
-    let keys: Vec<String> = [blake3(&x), blake3(&y), blake3(&z), "public/v".into(), "secret/v".into(), "nope".into()]
-        .map(String::from)
-        .to_vec();
+    let keys: Vec<String> =
+        [sha3(&x), sha3(&y), sha3(&z), "public/v".into(), "secret/v".into(), "nope".into()].map(String::from).to_vec();
     let want: Vec<_> = keys.iter().map(|k| s.read(k)).collect();
     assert_eq!(s.read_many(&keys), want);
     assert_eq!(want[3], Ok(Some(view(&x))));
@@ -376,14 +376,14 @@ pub fn batches(h: &dyn Harness) {
     assert_eq!(s.has_many(&has).unwrap(), [true, false, true, true]);
     assert_eq!(s.has_many(&["secret/v".to_string()]), Err(Error::Denied));
     // Stops at the first failure: y is written, ro/ is denied, the rest is not.
-    let w = blake3(b"w");
+    let w = sha3(b"w");
     let batch = vec![
-        Put::blob(blake3(&y), y.clone()),
+        Put::blob(sha3(&y), y.clone()),
         Put { key: "public/v".into(), value: view(&y), expect: A, form: None, like: None },
         Put::blob(w.clone(), b"w".to_vec()),
     ];
     assert_eq!(s.write_many(&batch), Err((1, Error::Conflict)));
-    assert_eq!(s.read(&blake3(&y)).unwrap(), Some(y.clone()));
+    assert_eq!(s.read(&sha3(&y)).unwrap(), Some(y.clone()));
     assert_eq!(s.read(&w).unwrap(), None);
     let batch = vec![
         Put::blob(w.clone(), b"w".to_vec()),
@@ -391,7 +391,7 @@ pub fn batches(h: &dyn Harness) {
     ];
     assert_eq!(s.write_many(&batch), Err((1, Error::Denied)));
     assert_eq!(s.read(&w).unwrap(), Some(b"w".to_vec()));
-    let bad = vec![Put::blob(blake3(b"q"), b"not q".to_vec())];
+    let bad = vec![Put::blob(sha3(b"q"), b"not q".to_vec())];
     assert_eq!(s.write_many(&bad), Err((0, Error::Invalid(crate::types::Invalid::HashMismatch))));
     assert_eq!(s.read_many(&[]), vec![]);
     assert_eq!(s.write_many(&[]), Ok(()));
@@ -411,7 +411,7 @@ pub fn model(h: &dyn Harness) {
     }
     // Keys 0..3 are variables, 3..6 blobs of the bytes [0], [1], [2].
     fn key(i: usize) -> String {
-        if i < 3 { format!("t{i}") } else { blake3(&[(i - 3) as u8]) }
+        if i < 3 { format!("t{i}") } else { sha3(&[(i - 3) as u8]) }
     }
     let op = prop_oneof![
         (0..6usize).prop_map(M::Read),
@@ -442,7 +442,7 @@ pub fn model(h: &dyn Harness) {
                             } else {
                                 Err(Error::Conflict)
                             }
-                        } else if blake3(&[v]) != k {
+                        } else if sha3(&[v]) != k {
                             Err(Error::Invalid(Invalid::HashMismatch))
                         } else if matches!(&e, Expect::Value(x) if x != &[v]) {
                             Err(Error::Invalid(Invalid::Expect))
@@ -464,7 +464,7 @@ pub fn model(h: &dyn Harness) {
                             } else {
                                 Err(Error::Conflict)
                             }
-                        } else if matches!(&e, Expect::Value(x) if blake3(x) != k) {
+                        } else if matches!(&e, Expect::Value(x) if sha3(x) != k) {
                             Err(Error::Invalid(Invalid::Expect))
                         } else {
                             m.remove(&k);

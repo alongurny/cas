@@ -8,9 +8,9 @@ changelog.
 
 ```sh
 $ cas commit site
-blake3:e191620fdc5641ab9b903af119497904a35b11d2ff5789454d99ff149bddb57b
+sha3-256:e191620fdc5641ab9b903af119497904a35b11d2ff5789454d99ff149bddb57b
 $ cas log
-blake3:e191620fdc56  []  2026-11-11 20:02  Dana
+sha3-256:e191620fdc56  []  2026-11-11 20:02  Dana
 ```
 
 ## Install
@@ -41,7 +41,7 @@ completions of all three shells.
 ## Terms
 
 A **blob** is immutable bytes named by their hash. A hash is written as the
-name of its hash, a colon and its digits (`blake3:e191...`), in the store and
+name of its hash, a colon and its digits (`sha3-256:e191...`), in the store and
 wherever it is shown. A **variable** is a mutable value named by whoever chose
 the name, changed only by compare-and-set. A **view** is `<format> <key>`: a
 blob together with the format to read it in, where a format is itself named

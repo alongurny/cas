@@ -68,12 +68,12 @@ mod tests {
     fn classification() {
         assert_eq!(classify("main"), Some(Parsed::Var));
         assert_eq!(classify("refs/heads/main"), Some(Parsed::Var));
-        assert_eq!(classify("derived/blame/blake3:8e4c"), Some(Parsed::Var));
-        assert_eq!(classify("blake3:af13"), Some(Parsed::Blob { alg: "blake3", digest_hex: "af13" }));
+        assert_eq!(classify("derived/blame/sha3-256:8e4c"), Some(Parsed::Var));
+        assert_eq!(classify("sha3-256:af13"), Some(Parsed::Blob { alg: "sha3-256", digest_hex: "af13" }));
         assert_eq!(classify("foo:bar"), None); // not hex
         assert_eq!(classify("http://x"), None);
-        assert_eq!(classify("blake3:AF13"), None);
-        assert_eq!(classify("Blake3:af13"), None);
+        assert_eq!(classify("sha3-256:AF13"), None);
+        assert_eq!(classify("Sha3-256:af13"), None);
         assert_eq!(classify(":af13"), None);
         assert_eq!(classify(""), None);
         assert_eq!(classify("a\nb"), None);

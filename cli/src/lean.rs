@@ -161,7 +161,7 @@ fn load(s: &dyn Store, m: &LeanEnv, names: &[String], all: bool) -> Res<Env> {
 
 /// The declarations the words name: by name, or by the key of their blob.
 fn named(m: &LeanEnv, w: &Words) -> Res<Vec<String>> {
-    let by_key: HashMap<&str, &str> = if w.names.iter().any(|n| n.starts_with("blake3:")) {
+    let by_key: HashMap<&str, &str> = if w.names.iter().any(|n| n.starts_with("sha3-256:")) {
         m.decls.iter().map(|(n, k)| (k.as_str(), n.as_str())).collect()
     } else {
         HashMap::new()

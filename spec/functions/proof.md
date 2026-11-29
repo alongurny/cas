@@ -9,6 +9,9 @@ listed and is valid in the type listed; each key a new blob holds is found
 among the new blobs or in an opened blob or parent; and each opened blob is
 found in an opened blob or parent.
 
+Note: the circuits still hash with BLAKE3, the hash cas used before it moved to SHA-3
+(spec/rehash.md). Until Flock has a Keccak table, they prove no store with `sha3-256:` keys.
+
 The system is Flock (R1CS over GF(2), BLAKE3 as the hash), with one table
 for each kind of row of each type, generated from the types in
 [../types.md](../types.md), and BLAKE3's compression as one more table. A key is found by the tuple bus

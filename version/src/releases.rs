@@ -10,7 +10,7 @@ use cas_core::algo::Algorithm;
 use cas_core::{Expect, Store};
 use std::collections::{BTreeMap, HashSet};
 
-/// One release. `version`, `tag` and the keys of `from` are blake3 keys.
+/// One release. `version`, `tag` and the keys of `from` are sha3-256 keys.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Release {
     /// The version: a `directory`.
@@ -131,11 +131,11 @@ pub fn resolve(store: &dyn Store, tip: &str, what: &str) -> Result<Option<String
     if let Some((k, _, _)) = all.iter().find(|(_, _, tag)| tag == what) {
         return Ok(Some(k.clone()));
     }
-    let digits = what.strip_prefix("blake3:").unwrap_or(what);
+    let digits = what.strip_prefix("sha3-256:").unwrap_or(what);
     if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_hexdigit()) {
         return Ok(None);
     }
-    let want = format!("blake3:{}", digits.to_ascii_lowercase());
+    let want = format!("sha3-256:{}", digits.to_ascii_lowercase());
     let hits: Vec<&String> = all.iter().map(|(k, _, _)| k).filter(|k| k.starts_with(&want)).collect();
     Ok(if hits.len() == 1 { Some(hits[0].clone()) } else { None })
 }

@@ -51,6 +51,7 @@ _cas() {
         'import-git:import the commits of a git repository as a new history, and its tags as releases'
         'gc:remove blobs that no history reaches'
         'fsck:check every reachable blob\: readable, valid and complete'
+        'rehash:copy a store with blake3 keys into this one, with sha3-256 keys'
         'objects:every blob key in the store'
         'show:print a blob'
         'annotated:store or print a text with a note on each line'
@@ -114,7 +115,7 @@ _cas() {
                 issue) _arguments $general '1: :(list open show comment edit close reopen label)' ;;
                 release) _arguments $general '1: :(list publish archive)' ;;
                 mirror) _arguments $general '1: :(add pull)' ;;
-                help) _arguments $general '1: :(commit status reset clean stash watch checkout sparse log ls diff notes manifest prove verify summary path-log last-modified merge-base merge rebase push pull publish compatible import-git gc fsck objects show annotated serve access lean signup login whoami password account token org projects project histories blame checks proposal issue release mirror events help completions version)' ;;
+                help) _arguments $general '1: :(commit status reset clean stash watch checkout sparse log ls diff notes manifest prove verify summary path-log last-modified merge-base merge rebase push pull publish compatible import-git gc fsck rehash objects show annotated serve access lean signup login whoami password account token org projects project histories blame checks proposal issue release mirror events help completions version)' ;;
                 completions) _arguments $general '1: :(fish bash zsh)' ;;
             esac ;;
     esac

@@ -82,7 +82,7 @@ pub struct Bundle {
 pub struct Report {
     /// Each theorem's name and type, as the checker prints terms.
     pub statements: Vec<(String, String)>,
-    /// BLAKE3 of the bincode encoding of `decls`: the statement's digest.
+    /// SHA3-256 of the bincode encoding of `decls`: the statement's digest.
     pub statement_digest: [u8; 32],
     pub decls: usize,
     /// Units checked here, with their rows.
@@ -206,9 +206,9 @@ pub fn par_map<J: Send + 'static, R: Send + 'static>(
 }
 
 impl Bundle {
-    /// The statement's digest: BLAKE3 of the encoding of the declarations.
+    /// The statement's digest: SHA3-256 of the encoding of the declarations.
     pub fn statement_digest(&self) -> [u8; 32] {
-        *blake3::hash(&unit::encode(&self.decls)).as_bytes()
+        crate::hash::hash(&unit::encode(&self.decls))
     }
 
     /// Checks everything but the succinct proof: the declarations form a
@@ -301,7 +301,7 @@ pub struct Proved {
 impl Bundle {
     /// Proves `theorems` long: takes their closure in `env`, proves every
     /// unit not in `assumed` and not in `short`, and writes the bundle. With
-    /// `cache`, a unit's proof is kept in that directory under the BLAKE3
+    /// `cache`, a unit's proof is kept in that directory under the SHA3-256
     /// hash of its declaration's text and reused when it still checks.
     /// Units that fail are returned, and the bundle is only returned when
     /// none did.
@@ -324,8 +324,9 @@ impl Bundle {
             } else if short.contains(&n) {
                 units_ev.push((n, Evidence::Short));
             } else {
-                let file =
-                    cache.map(|c| c.join(format!("{}.proof", blake3::hash(sub.decl_text(i).as_bytes()).to_hex())));
+                let file = cache.map(|c| {
+                    c.join(format!("{}.proof", crate::hash::hex(&crate::hash::hash(sub.decl_text(i).as_bytes()))))
+                });
                 jobs.push((i, n, file));
             }
         }

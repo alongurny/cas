@@ -153,7 +153,7 @@ fn facts_selftest(bundle: &str) -> Result<bool, String> {
 /// extracts its statements and proofs after the vocabulary, and Lean checks
 /// them. Every `axiom` of the extracted file (the vocabulary's constants and
 /// the paper's assumed facts) is listed as assumed; a `sorry` or an error is
-/// refused. Prints `blake3:` of the sources, which the PDF prints too.
+/// refused. Prints the hash of the sources that `nl-typst hash` gives, which the PDF prints too.
 fn check(args: &[String]) -> Result<bool, String> {
     let mut dir = PathBuf::from(".");
     let mut pos = Vec::new();
@@ -204,7 +204,7 @@ fn check(args: &[String]) -> Result<bool, String> {
         .filter_map(|l| l.strip_prefix("axiom ")?.split_whitespace().next())
         .collect();
     println!("CHECKED in {:.1} s: {}", t.elapsed().as_secs_f64(), typ.display());
-    println!("source    blake3:{}", hash.trim().trim_start_matches("blake3:"));
+    println!("source    {}", hash.trim());
     println!("assumed   {} ({} axioms of the vocabulary and the paper)", assumed.join(", "), assumed.len());
     Ok(true)
 }
@@ -238,7 +238,7 @@ fn verify(bundle: &str, keys: &[String]) -> Result<bool, String> {
             Ok((b, v)) => {
                 println!("VERIFIED in {:.1} s: a succinct proof alone", t.elapsed().as_secs_f64());
                 say_succinct(&b, &v);
-                println!("bundle    blake3:{}", hex(blake3::hash(&bytes).as_bytes()));
+                println!("bundle    sha3-256:{}", hex(&cas_lean::hash::hash(&bytes)));
                 println!("note: it names the declarations it checks by name only; a format 2 bundle says what they state");
                 true
             }
@@ -295,8 +295,8 @@ fn verify(bundle: &str, keys: &[String]) -> Result<bool, String> {
     for (n, ty) in &r.statements {
         println!("theorem   {n} : {ty}");
     }
-    println!("statement blake3:{} ({} declarations)", hex(&r.statement_digest), r.decls);
-    println!("bundle    blake3:{}", hex(blake3::hash(&bytes).as_bytes()));
+    println!("statement sha3-256:{} ({} declarations)", hex(&r.statement_digest), r.decls);
+    println!("bundle    sha3-256:{}", hex(&cas_lean::hash::hash(&bytes)));
     println!("long      {} units, {rows} derivation rows, checked here", r.long.len());
     match &short {
         Some((fb, v, bound)) => {
@@ -348,9 +348,9 @@ fn bound_to_text(
 
 fn say_succinct(b: &LeanBundle, v: &LeanVerified) {
     println!("          {} segment proofs over {} leaves", v.segments, v.leaves);
-    println!("          statement blake3:{} ({} declarations checked)", hex(&v.statement), b.statement.keys.len());
+    println!("          statement sha3-256:{} ({} declarations checked)", hex(&v.statement), b.statement.keys.len());
     for (f, _) in &v.vks {
-        println!("          key blake3:{}", hex(f));
+        println!("          key sha3-256:{}", hex(f));
     }
     println!("          (keys are trusted by fingerprint; `cas-lean keygen KEY` makes one again from this program)");
 }

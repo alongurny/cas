@@ -7,13 +7,13 @@ views it holds all follow from the type. The formats are `directory`,
 `note`, `author`, `prose` and `tag` (see each in [formats/](formats/)).
 
 They are designed so that a proof of validity is cheap: a blob is a whole
-number of 64-byte blocks, the size of one BLAKE3 block; every field sits at
+number of 64-byte blocks; every field sits at
 a fixed place in its record; and each value has exactly one encoding.
 
 ## Parts
 
-- **key<T>** is 32 bytes: the BLAKE3 digest of a blob that is a valid T.
-  The store key of that blob is `blake3:` and the digest in hex.
+- **key<T>** is 32 bytes: the SHA3-256 digest of a blob that is a valid T.
+  The store key of that blob is `sha3-256:` and the digest in hex.
   **key<T>?** may also be 32 zero bytes, for none.
 - **key<A | B | C>** is a key together with a tag that says which of the
   types the blob is. The tag is one byte, 1 for the first type.

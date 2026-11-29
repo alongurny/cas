@@ -5,7 +5,7 @@ cas \- versions of directories in a content\-addressed store
 .B cas
 [\fIoption\fR...] \fIcommand\fR [\fIargument\fR...]
 .SH DESCRIPTION
-Every version, commit and note is a blob named by its hash, shown as the name of the hash and its digits (blake3:1a2b...). A history is a name that holds its newest commit.
+Every version, commit and note is a blob named by its hash, shown as the name of the hash and its digits (sha3-256:1a2b...). A history is a name that holds its newest commit.
 .SH OPTIONS
 .TP
 \fB\-\-store\fR <dir>|<url>
@@ -216,6 +216,11 @@ A blob is removed only after two runs in a row found it unreachable, so a writer
 Check every reachable blob: readable, valid and complete.
 .IP
 Fails when a blob is missing or not valid in its format, and names it.
+.TP
+\fBcas\fR rehash <old store>
+Copy a store with blake3 keys into this one, with sha3\-256 keys.
+.IP
+For a store written before cas moved to sha3\-256 keys. Every variable and all it reaches is read in its format and written again with new keys; derived data is left out and recomputed when asked for. Tokens and passwords are made again.
 .TP
 \fBcas\fR objects
 Every blob key in the store.

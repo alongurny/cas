@@ -23,4 +23,3 @@ bench-insecure = ["cas-core/bench-insecure"]
 cas-core = { path = "..", features = ["test-tls"] }
 tempfile = "3.27.0"
 cas-forge = { path = "../forge" }
-blake3 = "1.8.7"

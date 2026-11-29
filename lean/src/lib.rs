@@ -13,6 +13,7 @@ pub mod derivation;
 pub mod derive;
 pub mod expr;
 pub mod fp;
+pub mod hash;
 pub mod import;
 pub mod level;
 pub mod nat;

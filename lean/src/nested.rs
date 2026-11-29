@@ -18,11 +18,11 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 fn derive(ctx: &str, parts: &[&[u8]]) -> Key {
-    let mut h = blake3::Hasher::new_derive_key(ctx);
+    let mut h = crate::hash::Hasher::new_derive_key(ctx);
     for p in parts {
         h.update(p);
     }
-    *h.finalize().as_bytes()
+    h.finalize()
 }
 
 /// The key of a type, constructor or recursor of the block in the mutual

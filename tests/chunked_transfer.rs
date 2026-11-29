@@ -50,7 +50,7 @@ fn serve(backend: impl cas_core::Backend + 'static, watch: Arc<Watch>) -> (Serve
 }
 
 fn key(v: &[u8]) -> String {
-    algo::lookup("blake3").unwrap().key(v)
+    algo::default().key(v)
 }
 
 #[test]

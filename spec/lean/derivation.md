@@ -32,7 +32,7 @@ most n^2 m / |F|, which is negligible. Equal ids are taken as equal terms;
 there is no table of distinct terms. Over a 64-bit field such as Goldilocks,
 F is an extension of degree 4.
 
-A cited declaration's key (BLAKE3, 32 bytes) enters a fingerprint as four
+A cited declaration's key (SHA3-256, 32 bytes) enters a fingerprint as four
 64-bit limbs. A natural-number literal enters as its limbs, with the count
 of limbs first.
 
@@ -121,7 +121,7 @@ per distinct node with `lp` set, and `LInstL(l, ls, l')` on levels.
 One row per cited constant: its key, kind (axiom, definition, theorem,
 opaque, inductive type, constructor, recursor, quotient constant), number of
 level parameters, type, and value when one is unfolded. The row is bound to
-the cited blob by BLAKE3 over the bytes read, and the cited blob's own proof
+the cited blob by SHA3-256 over the bytes read, and the cited blob's own proof
 says that its type is well formed. A recursor row also carries its
 reduction rules, an inductive row its constructors, and a constructor row
 its inductive type, parameter count and field count.
@@ -265,7 +265,7 @@ same table, found by lookup.
   local constants and compares the ids of the results with the rows of
   the mutual block given; a nested parameter that mentions a field is
   refused. In the mutual block the block's own types and constructors
-  appear under keys derived from theirs (`blake3` derive-key
+  appear under keys derived from theirs (SHA3-256 keyed by the context
   "cas-lean nested copy"), and the auxiliary types under keys derived
   from the first type's key and their position, since only their
   constructors' types differ. The mutual block is checked as any block.

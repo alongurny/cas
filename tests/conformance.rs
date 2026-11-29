@@ -74,7 +74,7 @@ mod through_cache_over_wire {
 #[test]
 fn disk_survives_reopen() {
     let dir = tempfile::tempdir().unwrap();
-    let k = cas_core::algo::lookup("blake3").unwrap().key(b"durable");
+    let k = cas_core::algo::default().key(b"durable");
     {
         let s = CoreStore::new(DiskBackend::open(dir.path()).unwrap(), AllowAll, Policy::permissive())
             .session(Who::anonymous());
@@ -126,7 +126,7 @@ fn counted(corrupt: bool) -> Arc<Upstream> {
 #[test]
 fn cache_answers_blob_reads_and_forwards_var_reads() {
     let up = counted(false);
-    let k = cas_core::algo::lookup("blake3").unwrap().key(b"v");
+    let k = cas_core::algo::default().key(b"v");
     up.inner.write(&k, b"v", &Expect::Absent).unwrap();
     let (v1, v2) = (cas_core::conformance::view(b"1"), cas_core::conformance::view(b"2"));
     up.inner.write("main", &v1, &Expect::Absent).unwrap();
@@ -145,7 +145,7 @@ fn cache_answers_blob_reads_and_forwards_var_reads() {
 #[test]
 fn cache_rejects_corrupt_upstream_bytes() {
     let up = counted(true);
-    let k = cas_core::algo::lookup("blake3").unwrap().key(b"v");
+    let k = cas_core::algo::default().key(b"v");
     up.inner.write(&k, b"v", &Expect::Absent).unwrap();
     let local = local();
     let cache = CachingStore::new(Arc::clone(&local), up, Arc::new(AllowAll), Who::anonymous());
@@ -155,7 +155,7 @@ fn cache_rejects_corrupt_upstream_bytes() {
 
 #[test]
 fn cache_never_serves_a_denied_read() {
-    let k = cas_core::algo::lookup("blake3").unwrap().key(b"secret");
+    let k = cas_core::algo::default().key(b"secret");
     let gate: Arc<dyn Gate> = Arc::new(|who: &Who, op: &Op<'_>| !matches!(op, Op::Read { .. }) || who.0.is_some());
     let upstream = local();
     upstream.write(&k, b"secret", &Expect::Absent).unwrap();

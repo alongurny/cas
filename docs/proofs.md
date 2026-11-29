@@ -29,6 +29,9 @@ on. It does not list files (any bytes are a valid file). It names the
 parent commits, which have manifests of their own, and the blobs of the
 parents that the new blobs were compared with ("opened").
 
+Note: the circuits still hash with BLAKE3, the hash cas used before it moved to SHA-3. Until Flock
+has a Keccak table, `cas prove` proves no store with `sha3-256:` keys.
+
 A **proof** for a manifest says that each blob listed
 
 - has the length listed,

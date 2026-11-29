@@ -28,10 +28,9 @@ pub struct Point([u64; 4]);
 impl Point {
     /// The point drawn from a commitment to the derivation (Fiat-Shamir).
     pub fn from_commitment(commitment: &[u8; 32]) -> Point {
-        let mut h = blake3::Hasher::new_derive_key("cas-lean fingerprint point");
+        let mut h = crate::hash::Hasher::new_derive_key("cas-lean fingerprint point");
         h.update(commitment);
-        let mut out = [0u8; 32];
-        h.finalize_xof().fill(&mut out);
+        let out = h.finalize();
         let lane = |i: usize| u64::from_le_bytes(out[8 * i..8 * i + 8].try_into().unwrap()) % P;
         Point([lane(0), lane(1), lane(2), lane(3)])
     }

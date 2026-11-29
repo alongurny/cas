@@ -10,8 +10,8 @@ Variable `forge/a/<name>`, a [record](store.md) whose `record.uni` has:
 | `email` | optional |
 | `created` | time |
 | `admin` | `true` for a site administrator, optional (users only) |
-| `password` | an Argon2id hash in PHC string form, optional (users only) |
-| `tokens` | map from the `blake3` key of a token to its fields below |
+| `password` | a Balloon hash over SHA3-256 (2^14 blocks, 3 rounds) in PHC string form, `$balloon$v=1$...`, optional (users only) |
+| `tokens` | map from the `sha3-256` key of a token to its fields below |
 | `members` | organizations: map from user name to `owner` or `member` |
 
 A token's fields: `label` (what it is for), `created` (time), `expires`

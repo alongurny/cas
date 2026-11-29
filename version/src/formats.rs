@@ -8,7 +8,7 @@ use cas_core::algo::{self, Algorithm};
 use cas_core::{Expect, Store};
 use std::sync::LazyLock;
 
-/// The metaformat document. Its blake3 key is the metaformat's id.
+/// The metaformat document. Its sha3-256 key is the metaformat's id.
 pub const METAFORMAT: &str = include_str!("../../spec/metaformat.md");
 
 /// How this crate treats blobs of a format.
@@ -71,13 +71,13 @@ impl Format {
     }
 }
 
-fn blake3() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+fn sha3() -> &'static Algorithm {
+    algo::default()
 }
 
 fn object_of(alias: &str, spec: &str) -> (String, String) {
-    let object = format!("name {alias}\nmedia text/markdown\nspec {}\n", blake3().key(spec.as_bytes()));
-    let id = blake3().key(object.as_bytes());
+    let object = format!("name {alias}\nmedia text/markdown\nspec {}\n", sha3().key(spec.as_bytes()));
+    let id = sha3().key(object.as_bytes());
     (object, id)
 }
 
@@ -208,7 +208,7 @@ pub fn by_id(id: &str) -> Option<&'static Format> {
 }
 
 pub fn metaformat_id() -> String {
-    blake3().key(METAFORMAT.as_bytes())
+    sha3().key(METAFORMAT.as_bytes())
 }
 
 /// Write the metaformat, and each format's spec and object, so that every
@@ -224,7 +224,7 @@ pub fn publish(store: &dyn Store) -> Result<()> {
         }
     }
     for b in blobs {
-        store.write(&blake3().key(b), b, &Expect::Absent).map_err(Error::Store)?;
+        store.write(&sha3().key(b), b, &Expect::Absent).map_err(Error::Store)?;
     }
     Ok(())
 }

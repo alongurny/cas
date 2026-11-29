@@ -127,9 +127,9 @@ impl Forge {
         if h.has(what) {
             return Ok(what.to_string());
         }
-        let digits = what.strip_prefix("blake3:").unwrap_or(what);
+        let digits = what.strip_prefix("sha3-256:").unwrap_or(what);
         if !digits.is_empty() && digits.bytes().all(|c| c.is_ascii_hexdigit()) {
-            let want = format!("blake3:{}", digits.to_ascii_lowercase());
+            let want = format!("sha3-256:{}", digits.to_ascii_lowercase());
             let mut hits = h.log.iter().filter(|(k, _)| k.starts_with(&want));
             if let (Some((k, _)), None) = (hits.next(), hits.next()) {
                 return Ok(k.clone());

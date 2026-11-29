@@ -69,7 +69,7 @@ impl<K: std::hash::Hash + Eq> Canon<K> {
 }
 
 fn h64(b: &[u8]) -> u64 {
-    u64::from_le_bytes(blake3::hash(b).as_bytes()[..8].try_into().unwrap())
+    u64::from_le_bytes(cas_lean::hash::hash(b)[..8].try_into().unwrap())
 }
 
 fn key_words(k: &Key) -> (u64, u64) {
@@ -262,11 +262,11 @@ pub fn dump(t: &Derivation, goal: Option<&Goal>, own: &Key, order: &dyn Fn(&Key)
 /// row numbering, so facts can be compared across declarations.
 fn fact_hashes(t: &Derivation) -> Vec<u128> {
     fn h(parts: &[u128]) -> u128 {
-        let mut b = blake3::Hasher::new();
+        let mut b = cas_lean::hash::Hasher::new();
         for p in parts {
             b.update(&p.to_le_bytes());
         }
-        u128::from_le_bytes(b.finalize().as_bytes()[..16].try_into().unwrap())
+        u128::from_le_bytes(b.finalize()[..16].try_into().unwrap())
     }
     let mut lv: Vec<u128> = Vec::new();
     for l in &t.levels {

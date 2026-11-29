@@ -74,7 +74,7 @@ fn main() {
                     }
                     println!("axioms: {}", r.axioms.join(", "));
                     println!("assumed: {}", r.assumed.join(", "));
-                    println!("statement blake3:{}", blake3::Hash::from(r.statement_digest).to_hex());
+                    println!("statement sha3-256:{}", cas_lean::hash::hex(&r.statement_digest));
                     let _ = Evidence::Assumed;
                 }
                 Err(e) => {

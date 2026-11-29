@@ -11,7 +11,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn b3() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+    algo::default()
 }
 
 fn store() -> Session {

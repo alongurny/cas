@@ -13,23 +13,23 @@
 //! - `<id>.pack`: `CASPACK1`, then frames `kind u8, data len varint,
 //!   data`, found through the index (which holds the names). Kind 4 is
 //!   file bytes; kind 5 is a delta, whose data is `base, value len varint,
-//!   zstd bytes`. The base is a binary name: `1` and the 32 digest bytes of
-//!   a `blake3:` key, `2` and those of a chunk, or `0`, `len u16` and the
-//!   name. Kind 6 is a delta on a frame earlier in the same pack, the base
+//!   zstd bytes`. The base is a binary name: `3` and the 32 digest bytes of
+//!   a `sha3-256:` key, `1` and those of a `blake3:` key (older stores), `2`
+//!   and those of a chunk, or `0`, `len u16` and the name. Kind 6 is a delta on a frame earlier in the same pack, the base
 //!   given as how far back that frame starts (a varint) instead of by
 //!   name: a chain is followed without index lookups, as git's offset
 //!   deltas are. Merges copy frames in pack order, so a base comes before
 //!   its deltas and they stay kind 6. Older kinds still read: 2 and 3 are 4 and 5 with the frame's own
 //!   binary name after the kind and `u32` lengths; 0 and 1 are 2 and 3 with
-//!   every name as `len u16, name` (73 bytes for a blake3 key, not 33).
-//! - `<id>.idx`: `CASIDX03`, counts `keys u32, chunks u32`, then that many
-//!   records `digest [32], offset u64` sorted by digest, for `blake3:` keys
+//!   every name as `len u16, name` (74 bytes for a sha3-256 key, not 33).
+//! - `<id>.idx`: `CASIDX04`, counts `keys u32, chunks u32`, then that many
+//!   records `digest [32], offset u64` sorted by digest, for `sha3-256:` keys
 //!   and then for chunks, then a `CASIDX02` index of the other names: a
 //!   count `n u32`, `n` records `name start u32, name len u16, offset u64`
 //!   sorted by name, then the names. A lookup is a search in the file's
 //!   bytes, as in git's pack index (interpolation, for digests), so opening
-//!   a store does not read every name into a map. (`CASIDX02` files, and
-//!   `CASIDX01`, an unsorted list `name len u16, name, offset u64`, are still
+//!   a store does not read every name into a map. (`CASIDX03` files, the same with `blake3:` keys in
+//!   the key section, `CASIDX02` files, and `CASIDX01`, an unsorted list `name len u16, name, offset u64`, are still
 //!   read.) A pack
 //!   counts only once its index exists; both are synced before the index is
 //!   renamed into place.
@@ -55,7 +55,8 @@ use std::time::SystemTime;
 const PACK_MAGIC: &[u8; 8] = b"CASPACK1";
 const IDX_MAGIC_V1: &[u8; 8] = b"CASIDX01";
 const IDX_MAGIC_V2: &[u8; 8] = b"CASIDX02";
-const IDX_MAGIC: &[u8; 8] = b"CASIDX03";
+const IDX_MAGIC_V3: &[u8; 8] = b"CASIDX03";
+const IDX_MAGIC: &[u8; 8] = b"CASIDX04";
 const REC: usize = 14;
 const FILE: u8 = 0;
 const DELTA: u8 = 1;
@@ -134,12 +135,15 @@ impl Drop for Map {
 /// One pack's index, in its file's bytes: mapped, so opening a store reads
 /// none of an index it does not search.
 ///
-/// Version 3 holds two sections of fixed records, `digest [32], offset
-/// u64` sorted by digest, for `blake3:` keys and for `#` chunk names,
+/// Version 4 holds two sections of fixed records, `digest [32], offset
+/// u64` sorted by digest, for `sha3-256:` keys (version 3: `blake3:` keys) and for `#` chunk names,
 /// then a version 2 index of every other name. Version 2 files are all
 /// that last part.
 struct Idx {
     bytes: IdxBytes,
+    /// The fixed sections' prefixes: [`SECTIONS`], or [`SECTIONS_V3`] in a
+    /// version 3 file.
+    sections: [&'static str; 2],
     /// Records in the key and chunk sections.
     keys: usize,
     chunks: usize,
@@ -237,12 +241,14 @@ pub(crate) fn hex32(h: &str) -> Option<[u8; 32]> {
     (bad & 0xf0 == 0).then_some(d)
 }
 
-/// The fixed sections' name prefixes, in section order.
-const SECTIONS: [&str; 2] = ["blake3:", "#"];
+/// The fixed sections' name prefixes, in section order: `sha3-256:` keys
+/// and chunks in version 4 indexes, `blake3:` keys and chunks in version 3.
+const SECTIONS: [&str; 2] = ["sha3-256:", "#"];
+const SECTIONS_V3: [&str; 2] = ["blake3:", "#"];
 
 /// Which fixed section `name` belongs in, and its digest.
-fn fixed_name(name: &str) -> Option<(usize, [u8; 32])> {
-    SECTIONS.iter().enumerate().find_map(|(s, p)| name.strip_prefix(p).and_then(hex32).map(|d| (s, d)))
+fn fixed_name(sections: &[&str; 2], name: &str) -> Option<(usize, [u8; 32])> {
+    sections.iter().enumerate().find_map(|(s, p)| name.strip_prefix(p).and_then(hex32).map(|d| (s, d)))
 }
 
 enum IdxBytes {
@@ -263,7 +269,7 @@ impl Idx {
     /// The index file at `path`, mapped when it is version 2 or 3.
     fn open(id: &str, path: &Path) -> io::Result<Idx> {
         let m = Map::open(path)?;
-        if m.bytes().starts_with(IDX_MAGIC) || m.bytes().starts_with(IDX_MAGIC_V2) {
+        if [IDX_MAGIC, IDX_MAGIC_V3, IDX_MAGIC_V2].iter().any(|m2| m.bytes().starts_with(&m2[..])) {
             return Idx::check(id, IdxBytes::Mapped(m));
         }
         Idx::parse(id, m.bytes().to_vec())
@@ -281,7 +287,7 @@ impl Idx {
             }
             return Idx::parse(id, encode_idx(entries));
         }
-        if magic != IDX_MAGIC && magic != IDX_MAGIC_V2 {
+        if magic != IDX_MAGIC && magic != IDX_MAGIC_V3 && magic != IDX_MAGIC_V2 {
             return Err(bad(format!("{id}.idx: not an index")));
         }
         Idx::check(id, IdxBytes::Owned(bytes))
@@ -293,7 +299,8 @@ impl Idx {
         let u32_at = |at: usize| -> io::Result<usize> {
             Ok(u32::from_be_bytes(b.get(at..at + 4).ok_or_else(truncated)?.try_into().unwrap()) as usize)
         };
-        let (keys, chunks, base) = if b.starts_with(IDX_MAGIC) {
+        let sections = if b.starts_with(IDX_MAGIC_V3) { SECTIONS_V3 } else { SECTIONS };
+        let (keys, chunks, base) = if b.starts_with(IDX_MAGIC) || b.starts_with(IDX_MAGIC_V3) {
             let (k, c) = (u32_at(8)?, u32_at(12)?);
             (k, c, 16 + (k + c) * FIXED)
         } else {
@@ -308,6 +315,7 @@ impl Idx {
         }
         Ok(Idx {
             bytes,
+            sections,
             keys,
             chunks,
             base,
@@ -330,7 +338,10 @@ impl Idx {
     fn record(&self, i: usize) -> io::Result<(String, u64)> {
         let fixed = |s: usize, j: usize| {
             let rec = &self.fixed(s)[j * FIXED..(j + 1) * FIXED];
-            (format!("{}{}", SECTIONS[s], hex::encode(&rec[..32])), u64::from_be_bytes(rec[32..].try_into().unwrap()))
+            (
+                format!("{}{}", self.sections[s], hex::encode(&rec[..32])),
+                u64::from_be_bytes(rec[32..].try_into().unwrap()),
+            )
         };
         if i < self.keys {
             Ok(fixed(0, i))
@@ -449,7 +460,7 @@ impl Idx {
     }
 
     fn get(&self, name: &str) -> Option<u64> {
-        if let Some((s, d)) = fixed_name(name) {
+        if let Some((s, d)) = fixed_name(&self.sections, name) {
             let r = self.fixed(s);
             let fan = match self.fans[s].get() {
                 Some(f) => Some(f),
@@ -520,7 +531,7 @@ impl Idx {
         // prefix, then lowercase hex); merge the three.
         let mut fixed: Vec<(usize, usize)> = (0..SECTIONS.len())
             .map(|s| {
-                let (p, r) = (SECTIONS[s], self.fixed(s));
+                let (p, r) = (self.sections[s], self.fixed(s));
                 let n = r.len() / FIXED;
                 let start = if from <= p {
                     0
@@ -550,7 +561,7 @@ impl Idx {
                     let i = fixed[s].0;
                     let rec = &self.fixed(s)[i * FIXED..(i + 1) * FIXED];
                     heads[s] = Some((
-                        format!("{}{}", SECTIONS[s], hex::encode(&rec[..32])),
+                        format!("{}{}", self.sections[s], hex::encode(&rec[..32])),
                         u64::from_be_bytes(rec[32..].try_into().unwrap()),
                     ));
                     fixed[s].0 += 1;
@@ -588,14 +599,14 @@ impl Idx {
     }
 }
 
-/// A version 3 index of `entries` (name, frame offset).
+/// A version 4 index of `entries` (name, frame offset).
 fn encode_idx(mut entries: Vec<(String, u64)>) -> Vec<u8> {
     entries.sort();
     entries.dedup_by(|a, b| a.0 == b.0);
     let mut fixed: [Vec<([u8; 32], u64)>; 2] = [Vec::new(), Vec::new()];
     let mut strs = Vec::new();
     for (name, off) in entries {
-        match fixed_name(&name) {
+        match fixed_name(&SECTIONS, &name) {
             Some((s, d)) => fixed[s].push((d, off)),
             None => strs.push((name, off)),
         }
@@ -812,11 +823,15 @@ fn put_name(out: &mut Vec<u8>, name: &str) {
     out.extend_from_slice(name.as_bytes());
 }
 
-/// A name in binary form: `1` and the 32 digest bytes of a `blake3:` key,
-/// `2` and those of a chunk (`#hex`), else `0` and the name as
-/// [`put_name`] writes it. A blake3 key takes 33 bytes, not 73.
+/// A name in binary form: `3` and the 32 digest bytes of a `sha3-256:` key,
+/// `1` and those of a `blake3:` key (older stores), `2` and those of a chunk
+/// (`#hex`), else `0` and the name as [`put_name`] writes it. A sha3-256
+/// key takes 33 bytes, not 74.
 fn put_bin_name(out: &mut Vec<u8>, name: &str) {
-    if let Some(d) = name.strip_prefix("blake3:").and_then(hex32) {
+    if let Some(d) = name.strip_prefix("sha3-256:").and_then(hex32) {
+        out.push(3);
+        out.extend_from_slice(&d);
+    } else if let Some(d) = name.strip_prefix("blake3:").and_then(hex32) {
         out.push(1);
         out.extend_from_slice(&d);
     } else if let Some(d) = name.strip_prefix('#').and_then(hex32) {
@@ -837,6 +852,7 @@ fn take_any_name(b: &mut &[u8], binary: bool) -> io::Result<String> {
     match take(b, 1)?[0] {
         0 => take_any_name(b, false),
         1 => Ok(format!("blake3:{}", hex::encode(take(b, 32)?))),
+        3 => Ok(format!("sha3-256:{}", hex::encode(take(b, 32)?))),
         2 => Ok(format!("#{}", hex::encode(take(b, 32)?))),
         t => Err(bad(format!("name tag {t}"))),
     }
@@ -850,7 +866,7 @@ fn skip_name(b: &mut &[u8], binary: bool) -> io::Result<()> {
     }
     match take(b, 1)?[0] {
         0 => skip_name(b, false),
-        1 | 2 => take(b, 32).map(|_| ()),
+        1..=3 => take(b, 32).map(|_| ()),
         t => Err(bad(format!("name tag {t}"))),
     }
 }
@@ -1661,6 +1677,23 @@ pub fn plain_value(file: &[u8]) -> io::Result<Vec<u8>> {
 mod tests {
     use super::*;
 
+    /// A version 3 index, from stores with blake3 keys, still reads (for
+    /// `cas rehash`): its key section holds `blake3:` keys.
+    #[test]
+    fn a_version_3_index_is_still_read() {
+        let d = "ab".repeat(32);
+        let v4 = encode_idx(vec![(format!("sha3-256:{d}"), 8), ("name".into(), 20)]);
+        let v3 = [&IDX_MAGIC_V3[..], &v4[8..]].concat();
+        let idx = Idx::parse("x", v3).unwrap();
+        assert_eq!(idx.keys, 1);
+        assert_eq!(
+            (idx.get(&format!("blake3:{d}")), idx.get(&format!("sha3-256:{d}")), idx.get("name")),
+            (Some(8), None, Some(20))
+        );
+        let all: Vec<_> = idx.entries_from("").map(|e| e.unwrap().0).collect();
+        assert_eq!(all, [format!("blake3:{d}"), "name".to_string()]);
+    }
+
     #[test]
     fn a_version_1_index_is_still_read() {
         let mut v1 = IDX_MAGIC_V1.to_vec();
@@ -1681,7 +1714,7 @@ mod tests {
         let tmp = dir.path().join("tmp");
         fs::create_dir_all(&tmp).unwrap();
         let p = Packs::open(dir.path().join("packs")).unwrap();
-        let (a, b, c) = (format!("blake3:{:064x}", 1), format!("blake3:{:064x}", 2), "odd-name".to_string());
+        let (a, b, c) = (format!("sha3-256:{:064x}", 1), format!("sha3-256:{:064x}", 2), "odd-name".to_string());
         let base = b"\0line one\nline two\n".to_vec();
         let value = b"line one\nline two\nline three\n".to_vec();
         // An old pack by hand: a file and a delta on it, string names.
@@ -1703,7 +1736,7 @@ mod tests {
         pack.extend_from_slice(&(d.len() as u32).to_be_bytes());
         pack.extend_from_slice(&d);
         // And a kind 3 frame (binary names, u32 lengths) on the same base.
-        let d3 = format!("blake3:{:064x}", 3);
+        let d3 = format!("sha3-256:{:064x}", 3);
         let mut d = Vec::new();
         put_bin_name(&mut d, &a);
         d.extend_from_slice(&(value.len() as u32).to_be_bytes());
@@ -1746,7 +1779,7 @@ mod tests {
         let tmp = dir.path().join("tmp");
         fs::create_dir_all(&tmp).unwrap();
         let p = Packs::open(dir.path().join("packs")).unwrap();
-        let key = |i: u32| format!("blake3:{:064x}", i);
+        let key = |i: u32| format!("sha3-256:{:064x}", i);
         let vals: Vec<Vec<u8>> = (0..4).map(|i| format!("line one\nline two\nversion {i}\n").into_bytes()).collect();
         let delta = |i: usize| {
             let z = with_dict_compress(&vals[i - 1], &vals[i]).unwrap();
@@ -1786,7 +1819,7 @@ mod tests {
         let p = Packs::open(dir.path().join("packs")).unwrap();
         let mut names = Vec::new();
         for i in 0..64 {
-            let name = format!("blake3:{i:064x}");
+            let name = format!("sha3-256:{i:064x}");
             p.write(&[(name.clone(), Entry::File(format!("\0value {i}").into_bytes()))], &tmp).unwrap();
             p.compact(&tmp).unwrap();
             names.push(name);
@@ -1808,15 +1841,15 @@ mod tests {
     fn a_version_3_index_matches_a_sorted_list() {
         let mut names: Vec<String> = (0..300u32)
             .map(|i| {
-                let d = hex::encode(blake3::hash(&i.to_be_bytes()).as_bytes());
+                let d = hex::encode(crate::chunk::id_of(&i.to_be_bytes()));
                 match i % 3 {
-                    0 => format!("blake3:{d}"),
+                    0 => format!("sha3-256:{d}"),
                     1 => format!("#{d}"),
-                    _ => format!("blake3:{}", d.to_uppercase()),
+                    _ => format!("sha3-256:{}", d.to_uppercase()),
                 }
             })
             .collect();
-        names.extend(["a", "blake3:", "blake3:0", "blake3:zz", "#", "$", "z"].map(String::from));
+        names.extend(["a", "sha3-256:", "sha3-256:0", "sha3-256:zz", "#", "$", "z"].map(String::from));
         let entries: Vec<(String, u64)> = names.iter().enumerate().map(|(i, n)| (n.clone(), i as u64 * 7)).collect();
         let mut sorted = entries.clone();
         sorted.sort();
@@ -1827,10 +1860,10 @@ mod tests {
             for (n, o) in &entries {
                 assert_eq!(idx.get(n), Some(*o), "{n}");
             }
-            assert_eq!(idx.get(&format!("blake3:{}", "0".repeat(64))), None);
+            assert_eq!(idx.get(&format!("sha3-256:{}", "0".repeat(64))), None);
             let all: Vec<_> = idx.entries_from("").map(Result::unwrap).collect();
             assert_eq!(all, sorted);
-            for from in ["", "#", "#8", "$", "a", "blake3:", "blake3:7f", "blake3:F", "blake3;", "zz"] {
+            for from in ["", "#", "#8", "$", "a", "sha3-256:", "sha3-256:7f", "sha3-256:F", "sha3-256;", "zz"] {
                 let got: Vec<_> = idx.entries_from(from).map(|e| e.unwrap().0).collect();
                 let want: Vec<_> = sorted.iter().filter(|(n, _)| n.as_str() >= from).map(|(n, _)| n.clone()).collect();
                 assert_eq!(got, want, "from {from}");

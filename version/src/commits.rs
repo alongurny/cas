@@ -15,7 +15,7 @@ use cas_core::store::Put;
 use cas_core::{Expect, Store};
 use std::collections::{BTreeMap, BinaryHeap, HashMap};
 
-/// One commit. Every field but `time` is a blake3 key.
+/// One commit. Every field but `time` is a sha3-256 key.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Commit {
     /// The version: a `directory`.
@@ -201,11 +201,11 @@ pub fn resolve(store: &dyn Store, tip: &str, what: &str) -> Result<Option<String
     if what == "latest" {
         return Ok(Some(tip.to_string()));
     }
-    let digits = what.strip_prefix("blake3:").unwrap_or(what);
+    let digits = what.strip_prefix("sha3-256:").unwrap_or(what);
     if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_hexdigit()) {
         return Ok(None);
     }
-    let want = format!("blake3:{}", digits.to_ascii_lowercase());
+    let want = format!("sha3-256:{}", digits.to_ascii_lowercase());
     let hits: Vec<String> = log(store, tip)?.into_iter().map(|(k, _)| k).filter(|k| k.starts_with(&want)).collect();
     Ok(if hits.len() == 1 { hits.into_iter().next() } else { None })
 }
@@ -247,7 +247,7 @@ impl Batch<'_> {
     fn put(&mut self, alias: &str, v: &Value) -> [u8; 32] {
         let b = by_type(alias).unwrap().print(v);
         let k = self.alg.key(&b);
-        let out = key_bytes(&k).expect("blake3");
+        let out = key_bytes(&k).expect("sha3-256");
         self.puts.push((k, b));
         out
     }
@@ -261,7 +261,7 @@ impl Batch<'_> {
         }
         check_text(text.as_bytes()).map_err(|e| malformed("a note", e))?;
         let k = self.alg.key(text.as_bytes());
-        let out = key_bytes(&k).expect("blake3");
+        let out = key_bytes(&k).expect("sha3-256");
         self.puts.push((k, text.as_bytes().to_vec()));
         self.notes.insert(text.to_string(), out);
         Ok(out)

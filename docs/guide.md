@@ -7,9 +7,9 @@ walks through a working day with it. Every command is explained by
 ## Words
 
 - A **blob** is bytes that never change, named by their hash. A hash is always
-  shown with the name of its hash directly before it: `blake3:61abff9f8ae8...`.
+  shown with the name of its hash directly before it: `sha3-256:61abff9f8ae8...`.
   Where a short form is enough, the digits are cut and the name stays:
-  `blake3:61abff9f8ae8`.
+  `sha3-256:61abff9f8ae8`.
 - A **store** holds blobs and a few names. It is a directory (`.cas` unless
   `--store` or `$CAS_STORE` says otherwise) or an `https://` server.
 - A **version** is a directory tree as a blob. A **commit** is a version with
@@ -39,9 +39,9 @@ completions of all three shells. The manual page is [cas.1](cas.1):
 ```sh
 $ export CAS_AUTHOR=Dana
 $ cas commit site
-blake3:e191620fdc5641ab9b903af119497904a35b11d2ff5789454d99ff149bddb57b
+sha3-256:e191620fdc5641ab9b903af119497904a35b11d2ff5789454d99ff149bddb57b
 $ cas log
-blake3:e191620fdc56  []  2026-11-11 20:02  Dana
+sha3-256:e191620fdc56  []  2026-11-11 20:02  Dana
 ```
 
 `commit` stores the directory `site` as a new commit of `main` and prints its
@@ -66,7 +66,7 @@ brings them back).
 `cas last-modified` read a commit. With `-n` they read an older one:
 
 ```sh
-$ cas -n blake3:e191620fdc56 ls
+$ cas -n sha3-256:e191620fdc56 ls
 $ cas -n e191 checkout old-site        # the start of a key is enough
 ```
 
@@ -80,10 +80,10 @@ $ cas status site --diff > step.notes
 $ $EDITOR step.notes
 $ cat step.notes
 # call run from main
-| diff blake3:b489... blake3:5454... blake3:b489... blake3:df97...
+| diff sha3-256:b489... sha3-256:5454... sha3-256:b489... sha3-256:df97...
 | path src/main.rs
-| old blake3:180c... blake3:2d1e...
-| new blake3:180c... blake3:ce31...
+| old sha3-256:180c... sha3-256:2d1e...
+| new sha3-256:180c... sha3-256:ce31...
 | @@ -1,1 +1,3 @@
 | -fn main() {}
 | +fn main() {
@@ -92,8 +92,8 @@ $ cat step.notes
 | +}
 $ cas commit site --notes step.notes
 $ cas log
-blake3:61abff9f8ae8  [blake3:e191620fdc56]  2026-11-11 20:02  Dana  call run from main
-blake3:e191620fdc56  []  2026-11-11 20:02  Dana
+sha3-256:61abff9f8ae8  [sha3-256:e191620fdc56]  2026-11-11 20:02  Dana  call run from main
+sha3-256:e191620fdc56  []  2026-11-11 20:02  Dana
 ```
 
 A note covers the lines below it until the next note; `#` alone ends it. The
@@ -144,12 +144,12 @@ edits; see `cas help access` and [../spec/access.md](../spec/access.md).
 
 ```sh
 $ cas publish --tag 1.0.0
-1.0.0 blake3:e655cc475682
+1.0.0 sha3-256:e655cc475682
 $ cas publish --tag 1.0.1 --change patch --changelog notes-1.0.1.txt
 $ cas -H releases log
-1.0.1  blake3:e77fbf1fb464
+1.0.1  sha3-256:e77fbf1fb464
   patch from 1.0.0: Fix the heading.
-1.0.0  blake3:e655cc475682
+1.0.0  sha3-256:e655cc475682
 $ cas -H releases compatible 1.0.0 1.0.1
 compatible
 $ cas -H releases -n 1.0.0 checkout site-1.0.0

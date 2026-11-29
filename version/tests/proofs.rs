@@ -11,7 +11,7 @@ use cas_version::{Edit, Node, Path, View, build, by_alias, derived, put, sync, u
 use std::collections::{BTreeMap, BTreeSet};
 
 fn b3() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+    algo::default()
 }
 
 fn store() -> Session {

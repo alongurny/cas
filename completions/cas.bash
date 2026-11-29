@@ -56,8 +56,8 @@ _cas() {
         return
     fi
     case $cmd in
-        '') COMPREPLY=($(compgen -W 'commit status reset clean stash watch checkout sparse log ls diff notes manifest prove verify summary path-log last-modified merge-base merge rebase push pull publish compatible import-git gc fsck objects show annotated serve access lean signup login whoami password account token org projects project histories blame checks proposal issue release mirror events help completions version' -- "$cur")) ;;
-        help) COMPREPLY=($(compgen -W 'commit status reset clean stash watch checkout sparse log ls diff notes manifest prove verify summary path-log last-modified merge-base merge rebase push pull publish compatible import-git gc fsck objects show annotated serve access lean signup login whoami password account token org projects project histories blame checks proposal issue release mirror events help completions version' -- "$cur")) ;;
+        '') COMPREPLY=($(compgen -W 'commit status reset clean stash watch checkout sparse log ls diff notes manifest prove verify summary path-log last-modified merge-base merge rebase push pull publish compatible import-git gc fsck rehash objects show annotated serve access lean signup login whoami password account token org projects project histories blame checks proposal issue release mirror events help completions version' -- "$cur")) ;;
+        help) COMPREPLY=($(compgen -W 'commit status reset clean stash watch checkout sparse log ls diff notes manifest prove verify summary path-log last-modified merge-base merge rebase push pull publish compatible import-git gc fsck rehash objects show annotated serve access lean signup login whoami password account token org projects project histories blame checks proposal issue release mirror events help completions version' -- "$cur")) ;;
         merge|rebase) COMPREPLY=($(compgen -W "$(command cas __histories 2>/dev/null)" -- "$cur")) ;;
         commit) COMPREPLY=($(compgen -f -- "$cur")) ;;
         status) COMPREPLY=($(compgen -f -- "$cur")) ;;

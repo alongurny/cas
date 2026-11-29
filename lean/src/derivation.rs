@@ -6,7 +6,7 @@
 /// A position in a table.
 pub type Ix = u32;
 
-/// A BLAKE3 key of a cited declaration.
+/// A SHA3-256 key of a cited declaration.
 pub type Key = [u8; 32];
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -239,7 +239,7 @@ impl Derivation {
     /// A commitment to the derivation, from which the random point is drawn.
     pub fn commitment(&self) -> [u8; 32] {
         // Any injective encoding will do natively; Debug output is one.
-        *blake3::hash(format!("{self:?}").as_bytes()).as_bytes()
+        crate::hash::hash(format!("{self:?}").as_bytes())
     }
 }
 
@@ -310,13 +310,13 @@ pub struct NestedGoal {
 /// The key of the Lean constant with this dotted name of string
 /// components, as the importer derives it (`import::Env::key`).
 pub fn lean_key(name: &str) -> Key {
-    let mut h = blake3::Hasher::new_derive_key("cas-lean lean constant name");
+    let mut h = crate::hash::Hasher::new_derive_key("cas-lean lean constant name");
     for s in name.split('.') {
         h.update(&[0]);
         h.update(&(s.len() as u64).to_le_bytes());
         h.update(s.as_bytes());
     }
-    *h.finalize().as_bytes()
+    h.finalize()
 }
 
 impl Derivation {

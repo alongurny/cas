@@ -87,14 +87,14 @@ impl std::fmt::Display for Grant {
 /// Users and their grants.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Rules {
-    /// User name to the blake3 key of their token.
+    /// User name to the sha3-256 key of their token.
     pub users: BTreeMap<String, String>,
     /// User name, `*` or `+` to what they may do.
     pub grants: BTreeMap<String, BTreeSet<Grant>>,
 }
 
-fn blake3() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+fn sha3() -> &'static Algorithm {
+    algo::default()
 }
 
 /// Whether `name` may be a user name: lowercase letters, digits, `-`, `_`.
@@ -192,7 +192,7 @@ impl Rules {
 
     /// The user whose token this is.
     pub fn user_for_token(&self, token: &str) -> Option<&str> {
-        let h = blake3().key(token.as_bytes());
+        let h = sha3().key(token.as_bytes());
         self.users.iter().find(|(_, t)| **t == h).map(|(n, _)| n.as_str())
     }
 
@@ -202,7 +202,7 @@ impl Rules {
             return Err(Error::Policy(format!("user name {name:?}")));
         }
         let token = new_token()?;
-        self.users.insert(name.to_string(), blake3().key(token.as_bytes()));
+        self.users.insert(name.to_string(), sha3().key(token.as_bytes()));
         Ok(token)
     }
 

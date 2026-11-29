@@ -45,7 +45,7 @@ older ones become garbage and follow the same two runs.
 ### Runs since the last full one
 
 A full run (`cas gc --full`, or whenever the next paragraph does not apply)
-writes the set it marked as a blob (`CASMARK1`, a count, the sorted blake3
+writes the set it marked as a blob (`CASMARK2`, a count, the sorted sha3-256
 digests, then any other keys one per line) and points variable `gc/marked`
 at it. A blob in that set was reachable with everything under it: a blob's
 children are written before it, and a run that met a missing blob records

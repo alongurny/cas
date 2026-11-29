@@ -181,8 +181,8 @@ fn lean_key_of(env: &Env, name: &str) -> Key {
 type Digest = [u8; 32];
 
 fn level_digest(l: &Level) -> Digest {
-    let mut h = blake3::Hasher::new_derive_key("cas-lean unit level");
-    fn feed(l: &Level, h: &mut blake3::Hasher) {
+    let mut h = crate::hash::Hasher::new_derive_key("cas-lean unit level");
+    fn feed(l: &Level, h: &mut crate::hash::Hasher) {
         match l {
             Level::Zero => {
                 h.update(&[0]);
@@ -208,13 +208,13 @@ fn level_digest(l: &Level) -> Digest {
         }
     }
     feed(l, &mut h);
-    *h.finalize().as_bytes()
+    h.finalize()
 }
 
 /// A term's digest, the same whether the term is a row of a derivation or
 /// an imported term: the structure, with constants by key.
 fn node_digest(tag: u8, key: Option<&Key>, levels: &[Digest], nums: &[u64], bytes: &[u8], kids: &[Digest]) -> Digest {
-    let mut h = blake3::Hasher::new_derive_key("cas-lean unit term");
+    let mut h = crate::hash::Hasher::new_derive_key("cas-lean unit term");
     h.update(&[tag]);
     if let Some(k) = key {
         h.update(k);
@@ -231,7 +231,7 @@ fn node_digest(tag: u8, key: Option<&Key>, levels: &[Digest], nums: &[u64], byte
     for k in kids {
         h.update(k);
     }
-    *h.finalize().as_bytes()
+    h.finalize()
 }
 
 fn x_digest(e: &X, memo: &mut HashMap<*const E, Digest>) -> Digest {

@@ -41,10 +41,10 @@ impl<'a> Checker<'a> {
     /// The ids of all rows, from a point drawn from the derivation and the goal,
     /// and every judgement row checked.
     pub(crate) fn new(derivation: &'a Derivation, levels: u32, goal: &str) -> Result<Checker<'a>, String> {
-        let mut commit = blake3::Hasher::new();
+        let mut commit = crate::hash::Hasher::new();
         commit.update(&derivation.commitment());
         commit.update(goal.as_bytes());
-        let point = Point::from_commitment(commit.finalize().as_bytes());
+        let point = Point::from_commitment(&commit.finalize());
         let mut c = Checker {
             t: derivation,
             levels,

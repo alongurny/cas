@@ -7,7 +7,7 @@ use cas_version::{formats, fs, index, walk};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn b3() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+    algo::default()
 }
 
 fn store() -> Session {

@@ -10,7 +10,7 @@ use cas_version::{Node, Path, View, build, by_alias, diff, fs, put, walk};
 use std::collections::BTreeMap;
 
 fn b3() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+    algo::default()
 }
 
 fn store() -> Session {
@@ -175,7 +175,7 @@ fn commits_make_a_history() {
     assert_eq!(commits::line(&s, &second).unwrap(), "add a line");
     assert_eq!(commits::text(&s, &author).unwrap(), "Dana <dana@example.org>");
     assert_eq!(commits::resolve(&s, &k4, "latest").unwrap(), Some(k4.clone()));
-    assert_eq!(commits::resolve(&s, &k4, &k1[7..19]).unwrap(), Some(k1.clone()));
+    assert_eq!(commits::resolve(&s, &k4, &k1[9..21]).unwrap(), Some(k1.clone()));
     assert_eq!(commits::resolve(&s, &k4, "ffffffffffff").unwrap(), None);
     // A variable that holds something else is not read as a history.
     let other = tree(&s, "tree", &[("a.tex", "raw", "one\n")]);

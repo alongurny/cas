@@ -11,7 +11,7 @@ use proptest::prelude::*;
 use std::collections::BTreeMap;
 
 fn b3() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+    algo::default()
 }
 
 fn store() -> Session {
@@ -132,9 +132,12 @@ fn bad_blobs_are_refused() {
     let f = put(&s, b3(), "raw", b"x").unwrap();
     let item = |n: &str| Item { name: n.into(), child: f.clone() };
     // Names out of order, a bad name, a non-canonical varint, trailing bytes.
-    let good = tree_encode(&Blob::Items(vec![item("a"), item("b")]));
+    // Two names that end no blob (height 0), so a blob may hold both.
+    let low: Vec<String> = (b'a'..=b'z').map(|c| char::from(c).to_string()).filter(|n| height(n) == 0).collect();
+    let (a, b) = (low[0].as_str(), low[1].as_str());
+    let good = tree_encode(&Blob::Items(vec![item(a), item(b)]));
     assert!(tree_decode(&good).is_ok());
-    assert!(tree_decode(&tree_encode(&Blob::Items(vec![item("b"), item("a")]))).is_err());
+    assert!(tree_decode(&tree_encode(&Blob::Items(vec![item(b), item(a)]))).is_err());
     assert!(tree_decode(&tree_encode(&Blob::Items(vec![item("a/b")]))).is_err());
     assert!(tree_decode(&[good.clone(), vec![0]].concat()).is_err());
     let mut long = good.clone();

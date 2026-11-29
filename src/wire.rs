@@ -259,7 +259,7 @@ mod tests {
 
     #[test]
     fn keys_round_trip() {
-        for k in ["main", "refs/heads/main", "blake3:ab", "dérivé/x y?#%"] {
+        for k in ["main", "refs/heads/main", "sha3-256:ab", "dérivé/x y?#%"] {
             let e = encode_key(k);
             assert!(!e.contains('/') && !e.contains('?') && !e.contains('#'));
             assert_eq!(decode_key(&e).unwrap(), k);

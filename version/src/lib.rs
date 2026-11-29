@@ -22,6 +22,7 @@ pub mod index;
 pub mod lean;
 pub mod merge;
 pub mod proofs;
+pub mod rehash;
 pub mod releases;
 pub mod stepnotes;
 pub mod sync;

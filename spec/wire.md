@@ -148,7 +148,7 @@ An optimization for writing big blobs; a server may leave it out (it answers
 unchanged: `GET /k/{key}` returns the whole value, so fetching one object
 stays one request.
 
-A chunk is a piece of a blob value, named by the blake3 hash of its bytes (32
+A chunk is a piece of a blob value, named by the SHA3-256 hash of its bytes (32
 bytes, lowercase hex in URLs). Chunks are cut by FastCDC (minimum 4 KiB,
 average 16 KiB, maximum 64 KiB), so both ends agree on the cuts and an edit
 moves only the chunks around it. A client uses this for blob values over
@@ -162,7 +162,7 @@ moves only the chunks around it. A client uses this for blob values over
 
 Chunks are not keys: they are not listed, read or removed over the wire. The
 gate decides asking about and uploading chunk `id` as a write of blob key
-`blake3:{id}`, so only callers who may write blobs learn which chunks a
+`sha3-256:{id}`, so only callers who may write blobs learn which chunks a
 server holds or add any. The last request assembles the value and then is an
 ordinary write of it, with the same gate, checks and answers (its key is
 checked against the whole value). If a chunk named there is gone, the answer

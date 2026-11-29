@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 type Map = BTreeMap<Path, Node>;
 
 fn b3() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+    algo::default()
 }
 
 fn dir() -> &'static Format {

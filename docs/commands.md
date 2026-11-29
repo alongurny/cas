@@ -333,6 +333,16 @@ Check every reachable blob: readable, valid and complete.
 
 Fails when a blob is missing or not valid in its format, and names it.
 
+### rehash
+
+```
+cas rehash <old store>
+```
+
+Copy a store with blake3 keys into this one, with sha3-256 keys.
+
+For a store written before cas moved to sha3-256 keys. Every variable and all it reaches is read in its format and written again with new keys; derived data is left out and recomputed when asked for. Tokens and passwords are made again.
+
 ### objects
 
 ```

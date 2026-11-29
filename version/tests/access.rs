@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 fn b3() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+    algo::default()
 }
 
 fn store() -> Arc<dyn Store> {
@@ -70,8 +70,8 @@ fn list_grants_cover_only_spans_inside_their_scope() {
     assert!(!r.allows(&anon, &Op::List { span: &has }));
     assert!(r.allows(&Who::named("bob"), &Op::List { span: &has }));
     // A variable prefix that blob keys could share never authorizes a list.
-    grant(&mut r, "carol", "list var:bla");
-    assert!(!r.allows(&Who::named("carol"), &Op::List { span: &span("bla", Some("blb")) }));
+    grant(&mut r, "carol", "list var:sha");
+    assert!(!r.allows(&Who::named("carol"), &Op::List { span: &span("sha", Some("shb")) }));
 }
 
 #[test]

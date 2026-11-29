@@ -158,7 +158,7 @@ impl Rec {
 /// The store key of 32 key bytes.
 pub fn key_text(key: &[u8; 32]) -> String {
     {
-        let mut s = String::from("blake3:");
+        let mut s = String::from("sha3-256:");
         for b in key {
             s.push_str(&format!("{b:02x}"));
         }
@@ -166,10 +166,10 @@ pub fn key_text(key: &[u8; 32]) -> String {
     }
 }
 
-/// The 32 key bytes of a blake3 store key.
+/// The 32 key bytes of a sha3-256 store key.
 pub fn key_bytes(key: &str) -> Option<[u8; 32]> {
     {
-        let h = key.strip_prefix("blake3:")?;
+        let h = key.strip_prefix("sha3-256:")?;
         if h.len() != 64 || !h.is_ascii() {
             return None;
         }

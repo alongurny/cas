@@ -23,8 +23,8 @@ pub const PENDING: &str = "gc/pending";
 /// everything under them: a later run need not walk them again.
 pub const MARKED: &str = "gc/marked";
 
-fn blake3() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+fn sha3() -> &'static Algorithm {
+    algo::default()
 }
 
 /// What a run saw and did.
@@ -57,12 +57,12 @@ fn spec_of(store: &dyn Store, key: &str) -> Result<Option<String>> {
         .map(String::from))
 }
 
-/// Every variable in `store`, without listing the blake3 blobs: no
-/// variable starts with `blake3:` (spec section 2: such a key is a blob key
+/// Every variable in `store`, without listing the sha3-256 blobs: no
+/// variable starts with `sha3-256:` (spec section 2: such a key is a blob key
 /// or invalid), so the keys on either side of that range are listed.
 fn variables(store: &dyn Store) -> Result<Vec<String>> {
-    let mut keys = list_all(store, &Span { from: None, to: Some(b"blake3:".to_vec()) })?;
-    keys.extend(list_all(store, &Span { from: Some(b"blake3;".to_vec()), to: None })?);
+    let mut keys = list_all(store, &Span { from: None, to: Some(b"sha3-256:".to_vec()) })?;
+    keys.extend(list_all(store, &Span { from: Some(b"sha3-256;".to_vec()), to: None })?);
     keys.retain(|k| matches!(classify(k), Some(Parsed::Var)));
     Ok(keys)
 }
@@ -83,7 +83,7 @@ fn mark_with(store: &dyn Store, known: Option<&DigestSet>) -> Result<(DigestSet,
     let marker =
         |seen| Marker { store, seen, local: DigestSet::default(), formats: BTreeSet::new(), known, missed: &missed };
     let keys = variables(store)?;
-    let mut raw: Vec<String> = vec![blake3().key(METAFORMAT.as_bytes())];
+    let mut raw: Vec<String> = vec![sha3().key(METAFORMAT.as_bytes())];
     let mut todo: Vec<View> = Vec::new();
     for k in &keys {
         if !matches!(classify(k), Some(Parsed::Var)) {
@@ -139,11 +139,11 @@ fn mark_with(store: &dyn Store, known: Option<&DigestSet>) -> Result<(DigestSet,
     // Specs of the formats this crate knows, which it may have published.
     for f in formats::all() {
         if marked.contains(f.id()) || known.is_some_and(|k| k.contains(f.id())) {
-            marked.insert(&blake3().key(f.spec.as_bytes()));
+            marked.insert(&sha3().key(f.spec.as_bytes()));
         }
         for (spec, _, id) in f.older_versions() {
             if marked.contains(id) || known.is_some_and(|k| k.contains(id)) {
-                marked.insert(&blake3().key(spec.as_bytes()));
+                marked.insert(&sha3().key(spec.as_bytes()));
             }
         }
     }

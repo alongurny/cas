@@ -24,7 +24,7 @@ A varint is unsigned LEB128 in the fewest bytes. The algorithm table is a
 varint count and, for each algorithm in bytewise order of its name, a
 varint length and the name; it lists exactly the algorithms of the keys
 in the blob. A key is a varint index into the algorithm table and the
-digest, as many bytes as the algorithm's digest has (blake3: 32). The
+digest, as many bytes as the algorithm's digest has (sha3-256: 32). The
 format table lists exactly the formats of the leaf's entries, in
 bytewise order of the key text. A name is a varint count of the bytes it
 shares with the previous name of the blob (0 for the first), a varint
@@ -35,7 +35,7 @@ no trailing bytes. So a directory has exactly one encoding.
 ## Cutting
 
 The **height** of a name is the number of trailing zero bits of the
-first 8 bytes of BLAKE3(name), read as a little-endian unsigned integer,
+first 8 bytes of SHA3-256(name), read as a little-endian unsigned integer,
 divided by 6 and rounded down.
 
 The entries, in order, are cut into leaves after each name whose height

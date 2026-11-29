@@ -54,7 +54,7 @@ fn flush_out() {
 type Res<T> = Result<T, String>;
 
 fn b3() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+    algo::default()
 }
 
 /// How to reach a remote store: its token and the CA certificates to trust.
@@ -267,7 +267,8 @@ fn prove_on_change(store: String) {
     use cas_core::Span;
     let span = |from: Option<&str>, to: Option<&str>| Span { from: from.map(Into::into), to: to.map(Into::into) };
     // Every variable but the derived results; blobs are between the first two.
-    let spans = [span(None, Some("blake3:")), span(Some("blake3;"), Some("derived/")), span(Some("derived0"), None)];
+    let spans =
+        [span(None, Some("sha3-256:")), span(Some("sha3-256;"), Some("derived/")), span(Some("derived0"), None)];
     let mut proven: std::collections::HashMap<String, View> = std::collections::HashMap::new();
     let exe = std::env::current_exe().unwrap_or_else(|_| "cas".into());
     let Ok(s) = open(&store, Remote { token: None, ca: None }) else { return };
@@ -321,7 +322,7 @@ fn run(a: Args) -> Res<()> {
         return Err(format!("{} is not a directory", a.rest[1]));
     }
     // Only a command that writes makes a store directory.
-    const MAKES: &[&str] = &["commit", "import-git", "pull", "serve", "access", "annotated"];
+    const MAKES: &[&str] = &["commit", "import-git", "pull", "serve", "access", "annotated", "rehash"];
     if !a.store.contains("://")
         && !MAKES.contains(&cmd)
         && !(cmd == "lean" && a.rest.get(1).is_some_and(|w| w == "import"))
@@ -329,7 +330,7 @@ fn run(a: Args) -> Res<()> {
         && !std::path::Path::new(&a.store).join("blobs").is_dir()
     {
         return Err(format!(
-            "no store at {}: commit, import-git or pull makes one, and --store names another",
+            "no store at {}: commit, import-git, pull or rehash makes one, and --store names another",
             a.store
         ));
     }
@@ -428,6 +429,18 @@ fn run(a: Args) -> Res<()> {
             if !r.ok() {
                 return Err("the store has problems".into());
             }
+        }
+        Some("rehash") => {
+            let dir = arg(1, "<old store>")?;
+            let old = DiskBackend::open(&dir).map_err(|x| format!("{dir}: {x}"))?;
+            let r = cas_version::rehash::rehash(&old, s).map_err(e)?;
+            out!(
+                "{} blobs and {} variables written with sha3-256 keys, {} derived variables left out, {} blobs of unknown formats copied",
+                r.blobs,
+                r.variables,
+                r.derived,
+                r.opaque
+            );
         }
         Some("show") => {
             let bytes = read_blob(s, &arg(1, "<key>")?).map_err(e)?;

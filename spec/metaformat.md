@@ -17,5 +17,5 @@ A format's id is the blob key of its format object. A view `(<format>, <key>)` m
 blob `<key>`, read as the format object with key `<format>` specifies. The spec is a plain key,
 not a view, so a format never depends on another format's id.
 
-The metaformat's id is the blake3 key of this document. A format object is always read with this
+The metaformat's id is the sha3-256 key of this document. A format object is always read with this
 metaformat, so it needs no view of its own.

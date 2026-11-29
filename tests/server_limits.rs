@@ -83,7 +83,7 @@ fn a_chunked_body_is_read_up_to_the_bound() {
         body.extend_from_slice(b"0\r\n\r\n");
         body
     };
-    let b3 = cas_core::algo::lookup("blake3").unwrap();
+    let b3 = cas_core::algo::default();
     let fits = vec![b'a'; MAX - 100];
     let head = format!("PUT /k/{} HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n", b3.key(&fits));
     // The body is an expectation (0: absent) and the value.
@@ -103,7 +103,7 @@ fn bodies_within_the_bound_go_through_and_a_client_sees_too_large() {
     let served = serve();
     let store = HttpStore::new(&served.url).unwrap().trusting(&served.ca).unwrap();
     // Blob bodies: variables hold only short views.
-    let b3 = cas_core::algo::lookup("blake3").unwrap();
+    let b3 = cas_core::algo::default();
     let fits = vec![b'v'; MAX - 1];
     store.write(&b3.key(&fits), &fits, &Expect::Absent).unwrap();
     assert_eq!(store.read(&b3.key(&fits)).unwrap(), Some(fits));

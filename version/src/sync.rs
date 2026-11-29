@@ -77,7 +77,7 @@ fn copy_format(src: &dyn Store, dst: &dyn Store, format: &str, n: &mut Copied) -
     if let Some(f) = formats::by_id(format) {
         let (spec, object) = f.described_by(format);
         for bytes in [spec.as_bytes(), object.as_bytes()] {
-            let key = cas_core::algo::lookup("blake3").unwrap().key(bytes);
+            let key = cas_core::algo::default().key(bytes);
             if has(dst, &key)? {
                 n.present += 1;
             } else {

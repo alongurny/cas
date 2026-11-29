@@ -82,7 +82,6 @@ checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 name = "cas-core"
 version = "0.1.0"
 dependencies = [
- "blake3",
  "fastcdc",
  "hex",
  "libc",
@@ -102,10 +101,10 @@ name = "cas-lean"
 version = "0.1.0"
 dependencies = [
  "bincode",
- "blake3",
  "num-bigint",
  "num-integer",
  "serde",
+ "sha3",
 ]
 
 [[package]]
@@ -113,7 +112,6 @@ name = "cas-prove"
 version = "0.1.0"
 dependencies = [
  "bincode",
- "blake3",
  "cas-core",
  "cas-version",
  "flock-prover",
@@ -377,7 +375,6 @@ dependencies = [
  "rayon",
  "serde",
  "sha2 0.10.9",
- "zstd",
 ]
 
 [[package]]

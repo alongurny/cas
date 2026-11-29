@@ -7,7 +7,7 @@ use cas_version::View;
 use cas_version::commits::{self, Commit, Converter};
 
 pub fn b3() -> &'static Algorithm {
-    cas_core::algo::lookup("blake3").unwrap()
+    cas_core::algo::default()
 }
 
 /// Commit `version` (a directory of any directory format) on history

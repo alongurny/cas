@@ -136,7 +136,7 @@ The plan for a pack backend (internal to the disk store, same keys, same
     once. Small single writes stay loose files, as now.
   - `cas repack` merges packs and loose files.
 - **Index:**
-  - An open-addressing hash table from key to (pack, offset) per pack. Blake3
+  - An open-addressing hash table from key to (pack, offset) per pack. SHA3-256
     keys are uniformly random, so a slot is the key's leading bits. A lookup
     is one probe, against about 17 compares for git's binary search.
   - A small in-memory Bloom or xor filter per pack answers `has` for absent
@@ -204,7 +204,7 @@ check out on several workers (`checkout.workers`).
   under it changed (git's cache-tree). Racy-git rule: an entry whose mtime is
   not older than the cache itself is rehashed.
 - **Parallel I/O:** hashing on commit and writing on checkout run on a
-  thread pool. Blake3 also uses several cores for big files.
+  thread pool.
 
 **Expected:** commit on Linux (about 80,000 files) costs the files that
 changed, not all 80,000. Checkout gains from parallel writes on multi-core

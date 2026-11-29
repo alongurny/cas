@@ -82,7 +82,7 @@ fn a_value_has_one_encoding() {
         assert_eq!(b.len() % 64, 0, "{alias}");
         assert_eq!(t.parse(&b).unwrap(), v, "{alias}");
         t.check(&b).unwrap();
-        by_alias(alias).unwrap().check("blake3:00", &b).unwrap();
+        by_alias(alias).unwrap().check("sha3-256:00", &b).unwrap();
     }
 }
 

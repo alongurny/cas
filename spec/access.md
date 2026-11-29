@@ -13,7 +13,7 @@ A caller sends a bearer token in every request:
     Authorization: Bearer <token>
 
 A token is 32 random bytes written as 64 lowercase hex digits. The server
-hashes the presented token with blake3 and looks for a user whose stored
+hashes the presented token with SHA3-256 and looks for a user whose stored
 token key matches; that user's name is the `who`. No token, or a token that
 matches nobody, is the anonymous caller. A wrong token is not an error of
 its own: the request simply runs with anonymous rights, and denials come
@@ -37,10 +37,10 @@ document:
 
     {'grants': {'*': {'list blobs': {}, 'read blobs': {}, 'read var:main': {}},
                 'alice': {'write blobs': {}, 'write var:main': {}}},
-     'users': {'alice': {'token': 'blake3:9f2c...'}}}
+     'users': {'alice': {'token': 'sha3-256:9f2c...'}}}
 
 - `users` maps a user name (lowercase letters, digits, `-`, `_`) to
-  `{'token': <blake3 key of the token>}`.
+  `{'token': <sha3-256 key of the token>}`.
 - `grants` maps a grantee to a set of grants. A grantee is a user name,
   `*` (every caller, signed in or not), or `+` (every signed-in caller).
 

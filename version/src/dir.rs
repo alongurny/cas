@@ -50,7 +50,7 @@ pub fn height(name: &str) -> u32 {
     if let Some(h) = SEEN.with(|m| m.borrow().get(name).copied()) {
         return h;
     }
-    let h = blake3_alg().hash(name.as_bytes());
+    let h = sha3_alg().hash(name.as_bytes());
     let h = u64::from_le_bytes(h[..8].try_into().unwrap()).trailing_zeros() / BITS;
     SEEN.with(|m| {
         let mut m = m.borrow_mut();
@@ -62,8 +62,8 @@ pub fn height(name: &str) -> u32 {
     h
 }
 
-fn blake3_alg() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+fn sha3_alg() -> &'static Algorithm {
+    algo::default()
 }
 
 fn tree_format() -> &'static str {
@@ -585,7 +585,9 @@ fn get_algs(r: &mut Reader) -> std::result::Result<Vec<&'static Algorithm>, Stri
         .map(|_| {
             let len = r.count()?;
             let name = std::str::from_utf8(r.take(len)?).map_err(|_| "algorithm name is not UTF-8")?;
-            algo::lookup(name).ok_or_else(|| format!("unknown algorithm {name:?}"))
+            algo::lookup(name)
+                .or_else(|| crate::rehash::reading_old().then(|| algo::retired(name)).flatten())
+                .ok_or_else(|| format!("unknown algorithm {name:?}"))
         })
         .collect()
 }
@@ -927,7 +929,7 @@ fn tree_find(store: &dyn Store, key: &str, bytes: &[u8], name: &str) -> Result<O
 impl Dir {
     // The `dir` format: text lines.
 
-    fn text_encode(items: &[Item]) -> Vec<u8> {
+    pub(crate) fn text_encode(items: &[Item]) -> Vec<u8> {
         let mut out = String::new();
         for it in items {
             out.push_str(&format!("{} {}\n", it.child, it.name));
@@ -1016,7 +1018,7 @@ fn directory_kind_ids() -> &'static [String; 4] {
 impl Dir {
     /// Whether a directory of this format can hold `items`: a `directory`
     /// holds only files, executables, links and directories of its own format, by
-    /// blake3 keys, under names of at most 255 bytes.
+    /// sha3-256 keys, under names of at most 255 bytes.
     pub fn fits(&self, items: &[Item]) -> std::result::Result<(), String> {
         let Dir::Directory = self else { return Ok(()) };
         for i in items {
@@ -1031,7 +1033,7 @@ impl Dir {
                 return Err(format!("a directory holds raw, exec, symlink and directory, not {alias} ({})", i.name));
             }
             if crate::typed::key_bytes(i.child.key()).is_none() {
-                return Err(format!("a directory holds blake3 keys, not {}", i.child.key()));
+                return Err(format!("a directory holds sha3-256 keys, not {}", i.child.key()));
             }
         }
         Ok(())

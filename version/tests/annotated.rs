@@ -8,7 +8,7 @@ use cas_version::{Node, Path, View, build, formats, put, read_blob};
 use std::collections::BTreeMap;
 
 fn b3() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+    algo::default()
 }
 
 fn store() -> Session {

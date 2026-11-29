@@ -24,8 +24,8 @@ pub struct Function {
     pub(crate) compute: Compute,
 }
 
-fn blake3() -> &'static Algorithm {
-    algo::lookup("blake3").unwrap()
+fn sha3() -> &'static Algorithm {
+    algo::default()
 }
 
 impl Function {
@@ -35,13 +35,13 @@ impl Function {
             ("input", Value::str(by_alias(self.input).unwrap().id())),
             ("name", Value::str(self.name)),
             ("output", Value::str(by_alias(self.output).unwrap().id())),
-            ("spec", Value::str(blake3().key(self.spec.as_bytes()))),
+            ("spec", Value::str(sha3().key(self.spec.as_bytes()))),
         ])
     }
 
     /// The key of the function object.
     pub fn id(&self) -> String {
-        blake3().key(&self.object().serialize())
+        sha3().key(&self.object().serialize())
     }
 
     pub fn var(&self, input: &View) -> String {
@@ -51,8 +51,8 @@ impl Function {
 
 /// Write the function object and its spec, so that its id can be looked up.
 pub fn publish(store: &dyn Store, f: &Function) -> Result<()> {
-    write_blob(store, blake3(), f.spec.as_bytes())?;
-    write_blob(store, blake3(), &f.object().serialize())?;
+    write_blob(store, sha3(), f.spec.as_bytes())?;
+    write_blob(store, sha3(), &f.object().serialize())?;
     Ok(())
 }
 
