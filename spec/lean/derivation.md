@@ -17,22 +17,29 @@ down because its own kernel found it. Reducibility hints, normal forms,
 failure caches and the order of attempts only steer the search, so they do
 not appear.
 
-## Ids and fingerprints
+## Ids
 
-Every term, level, context and list has an id: a random fingerprint of its
-fields,
+Every term, level, context and list has an id: the SHA3-256 hash of its
+fields, where the fields are the row's kind, its numbers and its children's
+ids,
 
-    id(x0, ..., xm) = x0 + x1 r + x2 r^2 + ... + xm r^m
+    id(x0, ..., xm) = SHA3-256(ctx, m + 1, x0, ..., xm)
 
-over a field F of size at least 2^192, where the fields are the row's kind,
-its numbers and its children's ids. r is drawn after the prover has
-committed to the whole derivation (from a hash of the commitment). Two different rows
-then get the same id with probability at most m/|F| each, so over n rows at
-most n^2 m / |F|, which is negligible. Equal ids are taken as equal terms;
-there is no table of distinct terms. Over a 64-bit field such as Goldilocks,
-F is an extension of degree 4.
+with the context `cas-lean row id v1` (its length, then its bytes), the
+field count as a u64, a number as the byte 0 and its eight little-endian
+bytes, and a child as the byte 1 and its 32-byte id. Ids are hash-consed:
+two rows have the same id exactly when they have the same kind and fields
+and their children have the same ids, so, by induction, exactly when they
+are the same term (but for a SHA3-256 collision). Equal ids are taken as
+equal terms; there is no table of distinct terms.
 
-A cited declaration's key (SHA3-256, 32 bytes) enters a fingerprint as four
+The native checker used before 2026-12-04 a random fingerprint instead,
+`x0 + x1 r + ... + xm r^m` at a point r drawn from the derivation. With
+children entering as their own ids it is not injective on nested rows:
+`(h u) v` and `(v u) h` get `4 + 4r + r^2 (id h + id v) + r^3 id u` at every
+r. The circuit is not affected (its ids are row positions).
+
+A cited declaration's key (SHA3-256, 32 bytes) enters an id as four
 64-bit limbs. A natural-number literal enters as its limbs, with the count
 of limbs first.
 

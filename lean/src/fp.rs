@@ -1,59 +1,57 @@
-//! Fingerprints (spec/lean/derivation.md, "Ids and fingerprints"): a row's id is
-//! the polynomial with the row's fields as coefficients, evaluated at a
-//! random point. Natively the point is four independent elements of the
-//! Goldilocks field, which gives the same collision bound as one point of
-//! its degree-4 extension.
+//! Row ids (spec/lean/derivation.md, "Ids"): a row's id is the SHA3-256
+//! hash of its fields, the first being its kind, where a child enters as
+//! its own id. Ids are hash-consed: two rows have the same id exactly when
+//! their kinds and fields are the same and their children have the same
+//! ids, so (but for a SHA3-256 collision) exactly when they are the same
+//! term, level or list.
+//!
+//! An earlier id, the polynomial with the fields as coefficients at a
+//! random point, was not injective on nested rows: with children entering
+//! as their own ids, `h u v` and `v u h` got the same id at every point.
 
-/// The Goldilocks prime, 2^64 - 2^32 + 1.
-pub const P: u64 = 0xffff_ffff_0000_0001;
-
-fn add(a: u64, b: u64) -> u64 {
-    let (s, c) = a.overflowing_add(b);
-    let s = if c { s.wrapping_add(0xffff_ffff) } else { s };
-    if s >= P { s - P } else { s }
-}
-
-fn mul(a: u64, b: u64) -> u64 {
-    ((a as u128 * b as u128) % P as u128) as u64
-}
-
-/// A row's id.
+/// A row's id: the 32 bytes of its hash, as four little-endian words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Id(pub [u64; 4]);
 
-/// The random point: drawn after the derivation is fixed.
+/// What ids are made under. Ids no longer depend on a random point; the
+/// handle stays so that a checker names one place where they are made.
 #[derive(Clone, Copy, Debug)]
-pub struct Point([u64; 4]);
+pub struct Point(());
 
 impl Point {
-    /// The point drawn from a commitment to the derivation (Fiat-Shamir).
-    pub fn from_commitment(commitment: &[u8; 32]) -> Point {
-        let mut h = crate::hash::Hasher::new_derive_key("cas-lean fingerprint point");
-        h.update(commitment);
-        let out = h.finalize();
-        let lane = |i: usize| u64::from_le_bytes(out[8 * i..8 * i + 8].try_into().unwrap()) % P;
-        Point([lane(0), lane(1), lane(2), lane(3)])
+    /// The ids of a derivation (the commitment is no longer needed: a hash
+    /// id is the same for every draw).
+    pub fn from_commitment(_commitment: &[u8; 32]) -> Point {
+        Point(())
     }
 
-    /// The id of a row with these fields, the first being its kind.
+    /// The id of a row with these fields, the first being its kind: the
+    /// SHA3-256 hash, under the context `cas-lean row id v1`, of the field
+    /// count (u64) and each field, a number as the byte 0 and its eight
+    /// little-endian bytes, a child as the byte 1 and its 32-byte id.
     pub fn id(&self, fields: &[Field]) -> Id {
-        let mut acc = [0u64; 4];
-        // Horner, from the last field: x0 + r (x1 + r (x2 + ...)).
-        for f in fields.iter().rev() {
-            for (lane, a) in acc.iter_mut().enumerate() {
-                let x = match f {
-                    Field::Num(n) => n % P,
-                    Field::Id(id) => id.0[lane],
-                };
-                *a = add(mul(*a, self.0[lane]), x);
+        let mut h = crate::hash::Hasher::new_derive_key("cas-lean row id v1");
+        h.update(&(fields.len() as u64).to_le_bytes());
+        for f in fields {
+            match f {
+                Field::Num(n) => {
+                    h.update(&[0]).update(&n.to_le_bytes());
+                }
+                Field::Id(id) => {
+                    h.update(&[1]);
+                    for w in id.0 {
+                        h.update(&w.to_le_bytes());
+                    }
+                }
             }
         }
-        Id(acc)
+        let d = h.finalize();
+        let w = |i: usize| u64::from_le_bytes(d[8 * i..8 * i + 8].try_into().unwrap());
+        Id([w(0), w(1), w(2), w(3)])
     }
 }
 
-/// One coefficient: a number below 2^32 (so that no two differ by a
-/// multiple of P), or a child's id.
+/// One field: a number, or a child's id.
 #[derive(Clone, Copy, Debug)]
 pub enum Field {
     Num(u64),
@@ -67,5 +65,29 @@ pub fn limbs(bytes: &[u8], out: &mut Vec<Field>) {
         let mut w = [0u8; 4];
         w[..c.len()].copy_from_slice(c);
         out.push(Field::Num(u32::from_le_bytes(w) as u64));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The collision of the polynomial id: `(h u) v` against `(v u) h`.
+    #[test]
+    fn nested_applications_differ() {
+        let p = Point::from_commitment(&[7; 32]);
+        let leaf = |n: u64| p.id(&[Field::Num(1), Field::Num(n)]);
+        let (h, u, v) = (leaf(1), leaf(2), leaf(3));
+        let app = |f: Id, a: Id| p.id(&[Field::Num(4), Field::Id(f), Field::Id(a)]);
+        assert_ne!(app(app(h, u), v), app(app(v, u), h));
+        assert_eq!(app(app(h, u), v), app(app(h, u), v));
+    }
+
+    /// A number and a child never encode alike.
+    #[test]
+    fn numbers_and_children_differ() {
+        let p = Point::from_commitment(&[0; 32]);
+        let c = p.id(&[Field::Num(0)]);
+        assert_ne!(p.id(&[Field::Num(4), Field::Id(c)]), p.id(&[Field::Num(4), Field::Num(c.0[0])]));
     }
 }

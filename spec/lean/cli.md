@@ -78,7 +78,7 @@ request the slowest units and the failures.
 
 If `cas lean check --closure <name>` accepts, then Lean's kernel accepts each unit reached, read in
 this environment, as far as the derivation rules are sound (derivation.md) and up to the collision
-resistance of SHA3-256 and the checker's random fingerprints. What it rests on unproved is exactly
+resistance of SHA3-256 (which also names the checker's rows). What it rests on unproved is exactly
 what `cas lean axioms` lists, plus the quotient builtins.
 
 It does not establish that the environment is what Lean elaborated from the sources: the exporter
